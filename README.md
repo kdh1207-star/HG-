@@ -24,6 +24,7 @@
 
 - `src/data.js`: 막차 본편 이야기
 - `src/bond.js`: 관계별 대사, 성인 장면의 그림과 대사
+- `tools/`: 따로 여는 원근 계산기. 만든 파일은 `dist/perspective.html`
 - 고친 뒤 `python3 build.py` (필요: `pip install fonttools brotli`)
 - 확인: `node test/play.js`
 

@@ -21,3 +21,7 @@ with zipfile.ZipFile(D / "makcha.zip", "w", zipfile.ZIP_DEFLATED) as z:
     assert html.count("const MAKING=true;") == 1; z.writestr("index.html", html.replace("const MAKING=true;", "const MAKING=false;"))  # 출시본에는 편집기를 숨깁니다.
     for p in (R / "art").glob("**/*") if (R / "art").exists() else []: z.write(p, p.relative_to(R))
 print("dist/index.html", len(html) // 1024, "KB")
+
+# 따로 여는 원근 계산기
+t = R / "tools"; h = (t / "perspective.html").read_text("utf-8").replace('<script src="perspective-core.js"></script>', "<script>\n" + (t / "perspective-core.js").read_text("utf-8") + "</script>")
+(D / "perspective.html").write_text(h, "utf-8"); print("dist/perspective.html", len(h) // 1024, "KB")
