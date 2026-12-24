@@ -1,0 +1,15 @@
+// 화면 확인용 캡처. 실행: node test/shots.js <저장할 폴더>
+const {chromium}=require('playwright'),path=require('path'),out=process.argv[2]||'.';
+const url='file://'+path.join(__dirname,'../dist/index.html');
+(async()=>{const b=await chromium.launch();
+const start=async(vp,run,mobile)=>{const c=await b.newContext({viewport:vp,hasTouch:!!mobile}),p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.stack));await p.addInitScript(r=>{if(r)localStorage.setItem('makcha-1run',JSON.stringify(r));localStorage.setItem('makcha-1meta',JSON.stringify({ends:r?['close']:[],best:4,vol:.6,fast:true,taught:!!r}))},run);await p.goto(url);await p.waitForTimeout(500);return p};
+const wait=async(p,t,ms=6000)=>p.waitForFunction(t=>[...document.querySelectorAll('#opts button')].some(b=>b.textContent.startsWith(t)),t,{timeout:ms});
+const adv=async(p,t)=>{for(let i=0;i<60;i++){if(await p.evaluate(t=>[...document.querySelectorAll('#opts button')].some(b=>b.textContent.startsWith(t)),t))return;await p.evaluate(()=>{const G=window.__makcha;document.querySelector('#card').hidden?G.advance():G.card()});await p.waitForTimeout(90)}throw Error('막힘 '+t)};
+const pc=async()=>{const p=await start({width:1280,height:720});await p.screenshot({path:out+'/1-title.png'});await p.click('#menu button');await adv(p,'진');await p.waitForTimeout(500);await p.screenshot({path:out+'/2-order.png'});
+ await p.click('#opts button:nth-child(3)');await p.waitForTimeout(700);await p.screenshot({path:out+'/3-hint.png'});
+ await p.mouse.move(640,440);await p.mouse.down();for(let i=0;i<150;i++){await p.mouse.move(640+170*Math.sin(i/9),430+25*Math.cos(i/9));await p.waitForTimeout(33);if(i==110)await p.screenshot({path:out+'/4-shake.png'})}await p.mouse.up();
+ console.log('실제 마우스',await p.evaluate(()=>{const V=__makcha.V;return[V.trust,V.wary].map(Math.round)}));await p.click('#bNote');await p.waitForTimeout(200);await p.screenshot({path:out+'/5-note.png'})};
+const g=async(n,i,name,vp,mob)=>{const p=await start(vp||{width:900,height:600},{night:n,idx:i,money:42000,facts:['stop','left','alone','live','year','rode','habit','money'],clues:['c1','c2'],items:['silver'],known:['dokyung']},mob);await p.click('#menu button');await adv(p,'진');await p.waitForTimeout(700);await p.click('#opts button');await p.waitForTimeout(400);await p.evaluate(m=>{const V=__makcha.V;V.trust=m?70:20;V.wary=m?0:62;V.moodTo=m?1:-1;__makcha.manual=true},i==0);await p.waitForTimeout(900);await p.screenshot({path:out+`/g-${name}.png`});if(mob)console.log(name,'가로 넘침',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),'글 넘침',await p.evaluate(()=>{const t=document.querySelector('#talk');return t.scrollHeight-t.clientHeight}))};
+await Promise.all([pc(),g(0,1,'miran'),g(1,0,'seonju'),g(1,1,'jaeha'),g(2,0,'ian'),g(1,0,'phone',{width:390,height:780},true),g(1,0,'land',{width:780,height:360},true)]);
+const p=await start({width:900,height:600});await p.evaluate(()=>{document.querySelector('#title').hidden=true;Object.assign(__makcha.V,{guest:'hanseo',goal:1,show:1,bar:true})});await p.waitForTimeout(500);await p.screenshot({path:out+'/g-hanseo.png'});
+await b.close()})()
