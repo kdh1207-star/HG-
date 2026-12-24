@@ -103,7 +103,8 @@ function glass(s){const y=514,x=Math.min(868,VR-50)+(s.scene?0:near(y)),f=s.trus
 const BOT={w:251,h:665,k:.226,n:4};
 const botX=i=>VL>200?VL+32+i*47:70+i*63,botZ=()=>VL>200?.76:1;
 function bottles(s,t){const im=ready(SRC.bottles);if(!im)return;const w=BOT.w*BOT.k,h=BOT.h*BOT.k,iw=im.naturalWidth/BOT.n,ih=im.naturalHeight;g.imageSmoothingQuality='high';for(let i=0;i<BOT.n;i++){const y=i%2?524:516,x=botX(i)+near(y),z=botZ(),on=s.pick&&s.hov==i,sx=i*iw;g.save();g.translate(x,y);g.scale(z,z);
-  g.fillStyle='#0006';el(4,1,29,6.5);
+  // 등불 반대쪽(왼쪽)으로 눕는 그림자와 바닥에 닿은 자리
+  {const q=g.createLinearGradient(16,0,-66,0);q.addColorStop(0,'rgba(10,4,2,.6)');q.addColorStop(1,'rgba(10,4,2,0)');g.fillStyle=q;g.beginPath();g.moveTo(24,-4);g.lineTo(-66,-9);g.lineTo(-66,6);g.lineTo(22,4);g.fill()}g.fillStyle='rgba(8,3,2,.6)';el(0,0,27,4);
   if(s.pick){const q=g.createRadialGradient(0,0,4,0,0,46);q.addColorStop(0,`rgba(255,214,140,${on?.75:.3+.12*Math.sin(t*3)})`);q.addColorStop(1,'rgba(255,214,140,0)');g.save();g.scale(1,.3);g.fillStyle=q;R(-46,-46,92,92);g.restore()}
   // 테이블에 옅게 비친 모습
   g.save();g.beginPath();g.rect(-40,0,80,14);g.clip();g.globalAlpha=.16;g.scale(1,-1);g.drawImage(im,sx,0,iw,ih,-w/2,-h-1,w,h);g.restore();
