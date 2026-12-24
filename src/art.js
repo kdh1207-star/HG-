@@ -2,7 +2,7 @@
 const Art=(()=>{
 const C={ink:'#0b1a17',wall:'#1b4a3f',wall2:'#16403637',mid:'#2d6656',cream:'#eadfbe',red:'#cf4129',dark:'#102a24'};
 const cv=document.getElementById('scene'),g=cv.getContext('2d');const W=1280,H=720;let k=1,ox=0,oy=0,VL=0,VR=1280; // VL, VR: 실제로 보이는 왼쪽과 오른쪽 끝
-const SRC={city:'../assets/bar/city.webp',hall:'../assets/bar/hall.webp',bar:'../assets/bar/bar.webp',bottles:'../assets/bar/bottles.webp',shaker:'../assets/bar/shaker.webp'};
+const SRC={city:'../assets/bar/city.webp',hall:'../assets/bar/hall.webp',bar:'../assets/bar/bar.webp',bottles:'../assets/bar/bottles.webp',shaker:'../assets/bar/shaker.webp',glass:'../assets/bar/glass.webp'};
 let calm=false;const still=v=>{calm=v;Air.still(v)};
 function size(){const w=innerWidth,h=innerHeight,d=Math.min(2,devicePixelRatio||1),tall=w/h<1.15,B=document.body.classList;cv.width=w*d;cv.height=h*d;
  k=tall?Math.max(w/W,h*.55/560):Math.min(w/W,h/H);ox=(w-W*k)/2;oy=tall?0:(h-H*k)/2;VL=Math.max(0,-ox/k);VR=Math.min(W,(w-ox)/k);size.d=d;
@@ -104,8 +104,8 @@ function shaker(s){const im=ready(SRC.shaker);if(!im)return;const dt=Math.min(.0
  const mix=(a,b,q)=>a+(b-a)*q,X=s.sx==null?s.x:s.sx,Y=s.sy==null?s.y:s.sy,rx=Math.min(752,VR-150)+near(520),ry=522-H*.42;
  let x=mix(rx,W/2+(X-.5)*2*reach(),m),y=mix(ry,440-Y*118,m),r=s.ang*m,z=mix(.84,1,m);
  // 뚜껑은 따르는 동안 바 위에 내려놓습니다.
- const G=glassAt(s),capX=G.x-150;
- if(p>.001){const th=s.tilt*1.98*p,mx=mix(G.x-88,G.x-13*G.z,Math.min(1,s.tilt*1.5)),my=G.y-92*G.z-mix(58,13,Math.min(1,s.tilt*1.35)),d=H*.5-SH.cap*SH.k;x=mix(x,mx-Math.sin(th)*d,p);y=mix(y,my+Math.cos(th)*d,p);r=mix(r,th,p);z=mix(z,1,p)}
+ const G=glassAt(s),capX=G.x-160;
+ if(p>.001){const th=s.tilt*1.98*p,mx=mix(G.x-104,G.x-16*G.z,Math.min(1,s.tilt*1.5)),my=G.y-94*G.z-mix(46,11,Math.min(1,s.tilt*1.35)),d=H*.5-SH.cap*SH.k;x=mix(x,mx-Math.sin(th)*d,p);y=mix(y,my+Math.cos(th)*d,p);r=mix(r,th,p);z=mix(z,1,p)}
  // 그림자: 높이 들수록 옅고 넓게
  {const up=Math.max(0,Math.min(1,m*Math.max(0,Y)+p*.75)),lift=Math.max(m*.25,up);g.fillStyle=`rgba(8,4,2,${.6-lift*.42})`;el(x+(m>.5?r*26:0),mix(522,520,m),(27+lift*16)*z,(4.5+lift*4))}
  // 방향을 꺾을 때 튀는 물방울과 얼음 가루
@@ -124,24 +124,35 @@ function shaker(s){const im=ready(SRC.shaker);if(!im)return;const dt=Math.min(.0
  body(x,y,r,1);
  sk.bits=sk.bits.filter(b=>(b.l-=dt)>0&&b.y<560);for(const b of sk.bits){b.b+=620*dt;b.x+=b.a*dt;b.y+=b.b*dt;g.fillStyle=b.c||'#eef8fb';g.globalAlpha=Math.min(.9,b.l*4);el(b.x,b.y,b.r,b.r*1.15)}g.globalAlpha=1;
  if(s.hint)s.pour?hintPour(G,s.t):arrows(x,y,70,s.t)}
-function hintPour(G,t){g.save();g.strokeStyle=C.cream;g.lineWidth=2.2;g.lineCap='round';g.globalAlpha=.5+.4*Math.sin(t*4);g.beginPath();g.arc(G.x-88,G.y-70*G.z,118,-1.75,-.75);g.stroke();const a=-.75,x=G.x-88+Math.cos(a)*118,y=G.y-70*G.z+Math.sin(a)*118;g.beginPath();g.moveTo(x-11,y-6);g.lineTo(x+1,y+1);g.lineTo(x+2,y-12);g.stroke();g.restore()}
+function hintPour(G,t){g.save();g.strokeStyle=C.cream;g.lineWidth=2.2;g.lineCap='round';g.globalAlpha=.5+.4*Math.sin(t*4);g.beginPath();g.arc(G.x-104,G.y-70*G.z,118,-1.75,-.75);g.stroke();const a=-.75,x=G.x-104+Math.cos(a)*118,y=G.y-70*G.z+Math.sin(a)*118;g.beginPath();g.moveTo(x-11,y-6);g.lineTo(x+1,y+1);g.lineTo(x+2,y-12);g.stroke();g.restore()}
 // 셰이커 입구에서 잔으로 떨어지는 술줄기
-const jet={h:0,q:0};function stream(s,x,y,G,dt){const on=s.flow>.004,ly=G.y-5-Math.max(.02,s.fill)*81*G.z,col=LIQ[s.drink];if(on){jet.h=Math.min(1,jet.h+dt*7);jet.q=0;jet.w=1.3+Math.min(1,s.flow/.5)*5.5}else if(jet.h>0){jet.q+=dt*7;if(jet.q>=1)jet.h=jet.q=0}
+const jet={h:0,q:0};function stream(s,x,y,G,dt){const on=s.flow>.004,ly=G.y+(surf(Math.max(.02,s.fill))+1)*G.z,col=LIQ[s.drink];if(on){jet.h=Math.min(1,jet.h+dt*7);jet.q=0;jet.w=1.3+Math.min(1,s.flow/.5)*5.5}else if(jet.h>0){jet.q+=dt*7;if(jet.q>=1)jet.h=jet.q=0}
  if(jet.h<=0)return;const ex=Math.max(G.x-20*G.z,Math.min(G.x+16*G.z,x+7+s.flow*14)),P=u=>[x+(ex-x)*(1-(1-u)*(1-u)),y+(ly-y)*u*u*.75+(ly-y)*u*.25],w=u=>jet.w*(1-.42*u)*(1+.1*Math.sin(u*16-s.t*44));
  const a=jet.q,b=jet.h,l=[],r=[];for(let n=0;n<=12;n++){const u=a+(b-a)*n/12,[X,Y]=P(u);l.push([X-w(u)/2,Y]);r.unshift([X+w(u)/2,Y])}g.fillStyle=col[0];g.globalAlpha=.88;g.beginPath();[...l,...r].forEach(q=>g.lineTo(...q));g.closePath();g.fill();g.globalAlpha=.8;g.strokeStyle=col[1];g.lineWidth=Math.max(.8,jet.w*.24);g.beginPath();for(let n=0;n<=12;n++){const u=a+(b-a)*n/12,[X,Y]=P(u);g.lineTo(X-w(u)*.18,Y)}g.stroke();g.globalAlpha=1;
  if(s.land>0&&b>=1&&!calm&&Math.random()<.35+s.land)sk.bits.push({x:ex+(Math.random()-.5)*9,y:ly-1,a:(Math.random()-.5)*(50+s.land*90),b:-50-Math.random()*90*(.5+s.land),l:.22+Math.random()*.14,r:.8+Math.random()*.9,c:col[1]})}
 function arrows(x,y,d=190,t=performance.now()/1000){g.strokeStyle=C.cream;g.lineWidth=2;g.globalAlpha=.5+.4*Math.sin(t*4);path(`M${x-d} ${y}l-24 0l8-7m-8 7l8 7M${x+d} ${y}l24 0l-8-7m8 7l-8 7`,1);g.globalAlpha=1}
 const reach=()=>Math.min(250,(VR-VL)*.32);
 // 잔. 술을 만들 때는 따른 만큼 차고, 춤과 장면에서는 마음이 열린 만큼 찹니다.
-const glassAt=s=>{const p=sk.p*sk.p*(3-2*sk.p);return{x:Math.min(868,VR-50-p*14)+(s.scene?0:near(514)),y:514+p*6,z:1+.38*p,p}};
-function glass(s){const{x,y,z,p}=glassAt(s),dn=s.dance||s.scene,f=dn?s.trustV/100:s.fill,col=dn?['#cf4129','#ff8a6a']:LIQ[s.drink];g.save();g.translate(x,y);g.scale(z,z);g.fillStyle='rgba(8,4,2,.5)';el(-3,1,33,5.5);
- if(s.over>.01){g.fillStyle=col[0];g.globalAlpha=.5;const o=Math.min(1,s.over*5);el(4,3,30+o*24,5+o*4);g.globalAlpha=1}
- if(f>.01){const h=81*f,w=23+7.2*f,wob=s.land>0?Math.sin(s.t*31)*1.2:0,q=g.createLinearGradient(0,-4-h,0,-4);q.addColorStop(0,col[1]);q.addColorStop(.25,col[0]);q.addColorStop(1,col[0]);g.globalAlpha=s.drink=='gin'&&!dn?.5:.86;g.fillStyle=q;poly(-23,-4,-w,-4-h+wob*.4,w,-4-h-wob*.4,23,-4);g.globalAlpha=.75;g.fillStyle=col[1];el(0,-4-h,w,3+Math.abs(wob)*.6);g.globalAlpha=1}
- g.fillStyle='#ffffff12';poly(-32,-92,-25,0,25,0,32,-92);g.strokeStyle=C.cream;g.lineWidth=2.5;g.lineCap='round';path('M-32-92L-25 0L25 0L32-92',1);
- if(dn){g.lineWidth=2;path('M-38-43l-9 0',1)}
- else if(p>.02){ // 알맞은 양을 알려 주는 금
-  const Y=-4-81*s.mark,t=81*s.tol,w=23+7.2*s.mark,ok=Math.abs(s.fill-s.mark)<=s.tol;g.globalAlpha=p;g.fillStyle=ok?'rgba(255,224,140,.5)':'rgba(255,240,200,.2)';poly(-w,Y+t,-w-.8,Y-t,w+.8,Y-t,w,Y+t);g.strokeStyle=ok?'#ffe08c':C.cream;g.lineWidth=2.2;path(`M${w+4} ${Y}l10 0M${-w-4} ${Y}l-10 0`,1);g.globalAlpha=1}
- g.strokeStyle='#ffffff55';g.lineWidth=2;path('M22-80L18-14',1);g.restore()}
+// 그림에서 잰 자리(원본 크기 기준): 안쪽 바닥 1284, 가득 찬 높이 690, 바닥이 닿는 곳 1490, 가운데 1000
+const GL={q:.1085,x:622,y:606,w:756,h:910};
+const glassAt=s=>{const p=sk.p*sk.p*(3-2*sk.p);return{x:Math.min(864,VR-50-p*28)+(s.scene?0:near(514)),y:514+p*5,z:1+.5*p,p}};
+const lvY=f=>1284-f*594,lvW=Y=>Y<1180?337-(Y-690)*.108:249+35*Math.sqrt(Math.max(0,1-((Y-1180)/104)**2)),lvR=Y=>46+(Y-690)*.0135; // 높이마다 안쪽 반지름
+const surf=f=>(lvY(f)-1490)*GL.q; // 술 표면의 화면 높이(잔 기준)
+function glass(s){const im=ready(SRC.glass);if(!im)return;const{x,y,z,p}=glassAt(s),dn=s.dance||s.scene,f=dn?s.trustV/100:s.fill,col=dn?['#cf4129','#ff8a6a']:LIQ[s.drink],q=GL.q;g.save();g.translate(x,y);g.scale(z,z);g.fillStyle='rgba(8,4,2,.55)';el(-4,-2,37,6.5);
+ if(s.over>.01){g.fillStyle=col[0];g.globalAlpha=.5;const o=Math.min(1,s.over*5);el(5,2,36+o*24,6+o*4);g.globalAlpha=1}
+ let body=null;g.save();g.scale(q,q);g.translate(-1000,-1490);
+ if(f>.008){const Y=lvY(f),W1=lvW(Y),r=lvR(Y),wob=s.land>0?Math.sin(s.t*29)*9*Math.min(1,.4+s.land):0;
+  const b=body=new Path2D();b.moveTo(1000-W1,Y);for(let n=0;n<=14;n++){const v=Y+(1284-Y)*n/14;b.lineTo(1000-lvW(v),v)}b.ellipse(1000,1284,249,54,0,Math.PI,0,true);for(let n=14;n>=0;n--){const v=Y+(1284-Y)*n/14;b.lineTo(1000+lvW(v),v)}b.ellipse(1000,Y,W1,r,0,0,Math.PI,true);b.closePath();
+  const c=g.createLinearGradient(0,Y,0,1330);c.addColorStop(0,col[1]);c.addColorStop(.22,col[0]);c.addColorStop(1,col[0]);g.globalAlpha=s.drink=='gin'&&!dn?.42:.84;g.fillStyle=c;g.fill(b);
+  g.globalAlpha=s.drink=='gin'&&!dn?.55:.8;g.fillStyle=col[1];el(1000,Y,W1,r+Math.abs(wob)*.5,wob*.0012);g.globalAlpha=.55;g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.ellipse(1000,Y,W1-4,r-2,wob*.0012,.25,2.1);g.stroke();
+  if(s.land>0){g.globalAlpha=.5;g.lineWidth=4;for(let n=0;n<2;n++){const u=(s.t*2.4+n*.5)%1;g.globalAlpha=.5*(1-u);g.beginPath();g.ellipse(1000+20,Y,30+u*180,(30+u*180)*.14,0,0,7);g.stroke()}}g.globalAlpha=1}
+ // 알맞은 양을 알려 주는 금
+ const M=dn?.5:s.mark,A=dn?1:p;if(A>.02){const Y=lvY(M),t=594*(dn?.012:s.tol),W1=lvW(Y),r=lvR(Y),ok=!dn&&Math.abs(s.fill-M)<=s.tol;g.globalAlpha=A;
+  if(!dn){g.fillStyle=ok?'rgba(255,226,150,.34)':'rgba(255,238,200,.26)';g.beginPath();g.ellipse(1000,Y-t,lvW(Y-t),r,0,Math.PI,0,true);g.ellipse(1000,Y+t,lvW(Y+t),r,0,0,Math.PI);g.closePath();g.fill()}
+  g.strokeStyle=ok?'#ffe08c':C.cream;g.lineWidth=dn?12:15;g.lineCap='round';g.beginPath();for(const d of[-1,1]){g.moveTo(1000+d*(W1+52),Y);g.lineTo(1000+d*(W1+128),Y)}g.stroke();g.globalAlpha=1}
+ g.restore();g.imageSmoothingQuality='high';g.drawImage(im,(GL.x-1000)*q,(GL.y-1490)*q,GL.w*q,GL.h*q);
+ // 유리 바닥에도 술 색이 비칩니다.
+ if(body){g.scale(q,q);g.translate(-1000,-1490);const c=g.createLinearGradient(0,1040,0,1230);c.addColorStop(0,'rgba(0,0,0,0)');c.addColorStop(1,col[0]);g.globalAlpha=(s.drink=='gin'&&!dn?.2:.5)*Math.min(1,f*6);g.fillStyle=c;g.fill(body);g.globalAlpha*=.45;g.fillStyle=col[0];g.beginPath();g.ellipse(1000,1392,262,52,0,0,7);g.fill()}g.restore()}
 // 술병. 고를 차례가 되면 직접 누를 수 있습니다.
 // 그림 한 장에 네 병이 같은 간격으로 들어 있습니다. 순서는 BASES와 같습니다: 진, 럼, 위스키, 약초술
 const BOT={w:251,h:665,k:.226,n:4};
