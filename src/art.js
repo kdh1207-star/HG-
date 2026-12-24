@@ -40,8 +40,24 @@ function faceOf(id,m,lx,ly,blink,talk,t){g.fillStyle=SKIN[id];R(-24,40,48,74);g.
  if(id=='dokyung'){g.fillStyle='#8b8b7c';path('M-20 36Q0 24 20 36Q10 38 0 34Q-10 38-20 36Z')}
  if(id=='seonju'){g.fillStyle=C.red;el(-60,19,5,5);el(60,19,5,5)}
  if(id=='ian'){g.lineWidth=2;g.globalAlpha=.4;path('M-34 16L-18 19M34 16L18 19',1);g.globalAlpha=1}}
+/* 그림 한 장짜리 손님을 살아 있게 만듭니다. 좌표는 원본 그림 기준입니다.
+   표정 그림(좋음, 싫음)이 따로 있으면 그것을 쓰고, 없으면 입과 눈을 덧그립니다. */
+const RIG={rina:{w:896,h:1152,H:545,top:-152,cx:452,waist:800,neck:425,face:[195,10,560,560],skin:'#f6e5d3',ink:'#1b1416',
+ lid:['M335 286L348 281L366 282L386 290L398 300L398 308L388 314L374 318L360 318L350 311L341 296Z','M442 287L456 274L472 263L492 257L512 254L536 254L551 256L538 270L528 278L533 284L520 294L492 297L466 300L450 290Z'],
+ shut:['M338 297Q358 321 397 311','M447 291Q492 309 537 277'],flick:['M340 299L331 296','M533 280L546 270'],
+ mouth:[414,375],cheek:[[374,335,20],[504,318,38]]}};
+const pup={};function puppet(id,m,blink,talk){const Q=RIG[id],A=GUESTS[id].art,own=m>.3&&A.좋음||m<-.3&&A.싫음,im=ready(own||A.기본);if(!im)return null;const u=pup[id]||(pup[id]={c:document.createElement('canvas'),key:''}),mo=own?0:m>.3?1:m<-.3?-1:0,key=[own||0,mo,blink,talk].join();if(u.key==key)return u.c;u.key=key;
+ const c=u.c;c.width=Q.w;c.height=Q.h;const x=c.getContext('2d'),P=(d,s)=>{const p=new Path2D(d);s?x.stroke(p):x.fill(p)};x.drawImage(im,0,0,Q.w,Q.h);x.lineCap='round';
+ if(mo>0)Q.cheek.forEach(([a,b,r])=>{const q=x.createRadialGradient(a,b,2,a,b,r);q.addColorStop(0,'rgba(240,90,95,.27)');q.addColorStop(1,'rgba(240,90,95,0)');x.fillStyle=q;x.fillRect(a-r,b-r*.7,r*2,r*1.4)});
+ const[X,Y]=Q.mouth;if(mo||talk){x.fillStyle=Q.skin;x.beginPath();x.ellipse(X,Y,9,5,.3,0,7);x.fill();x.strokeStyle='#5a3230';x.lineWidth=2;if(talk){x.fillStyle='#6d2f30';x.beginPath();x.ellipse(X,Y+1,6,4,.25,0,7);x.fill();x.stroke()}else P(mo>0?`M${X-10} ${Y-3}Q${X} ${Y+6} ${X+11} ${Y}`:`M${X-9} ${Y+2}Q${X} ${Y-5} ${X+9} ${Y+5}`,1)}
+ if(blink){x.fillStyle=Q.skin;Q.lid.forEach(d=>P(d));x.strokeStyle=Q.ink;x.lineWidth=4.5;Q.shut.forEach(d=>P(d,1));x.lineWidth=3;Q.flick.forEach(d=>P(d,1))}
+ // 등불이 위에서 떨어지도록 아래로 갈수록 어둡게
+ x.globalCompositeOperation='multiply';const q=x.createLinearGradient(0,0,0,Q.waist);q.addColorStop(0,'#fff3dc');q.addColorStop(.45,'#ead9c8');q.addColorStop(1,'#8d8390');x.fillStyle=q;x.fillRect(0,0,Q.w,Q.h);x.globalCompositeOperation='destination-in';x.drawImage(im,0,0,Q.w,Q.h);return c}
+function rigged(id,s,t,lean){const Q=RIG[id],b=calm?1:t%4.7,c=puppet(id,s.mood,b<.13||(b>.3&&b<.4&&t%14<4.7),s.talking&&Math.sin(t*17)>0);if(!c)return;const z=Q.H/Q.h,w=Q.w*z,br=calm?0:Math.sin(t*1.5),x0=-Q.cx*z,hang=s.dance&&!calm?(s.lag-.5)*2.4-lean:0;
+ for(let y=0;y<Q.waist+40;y+=10){const u=Math.max(0,1-y/Q.waist),v=Math.max(0,1-y/Q.neck),dx=lean*(u*u*13+v*5)+hang*v*9+(calm?0:Math.sin(t*.6)*u*1.6),dy=-br*Math.min(1,u*2.2)*1.7;g.drawImage(c,0,y,Q.w,11,x0+dx,Q.top+y*z+dy,w,11*z+.35)}} // 허리는 고정하고 위로 갈수록 많이 흔들립니다.
 function guest(s,t){const id=s.guest;if(!id||s.show<=.01)return;const m=s.mood,back=s.wary/100,lean=calm?0:s.lean;
  g.save();g.globalAlpha=s.show;const z=1.12-back*.2+s.trust/1500;g.translate(W/2+s.gx+(s.dance?(s.x-.5)*reach()*1.1:lean*16),254+(s.dance?30-s.y*60:0)+(1-s.show)*18+(calm?0:Math.sin(t*1.5)*2)+back*14);g.scale(z,z);
+ if(RIG[id]){rigged(id,s,t,lean);g.restore();return}
  const a=GUESTS[id].art;if(a){const im=img(m>.3&&a.좋음||m<-.3&&a.싫음||a.기본);if(im.complete&&im.naturalWidth){const h=440,w=h*im.naturalWidth/im.naturalHeight;g.drawImage(im,-w/2,-110,w,h)}g.restore();return}
  g.save();g.rotate((s.dance&&!calm?(s.lag-.5)*2.4:lean)*.05);if(BACK[id])BACK[id]();g.restore();BODY[id]();g.save();g.rotate(lean*.05);faceOf(id,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[id]();g.restore();g.restore()}
 function shaker(s){const on=s.shake,x=on?W/2+(s.x-.5)*2*reach():Math.min(752,VR-150)+near(520),y=(on?462:474)-(on?s.y*110:0),tilt=!on?0:calm?0:Math.max(-.6,Math.min(.6,s.vx*.13));if(!on){g.fillStyle='#0005';el(x,y+52,34,8)}else{const u=Math.max(0,s.y),r=1+u*.7;g.fillStyle=`rgba(8,4,2,${.42-u*.26})`;el(x+tilt*30,521,36*r,8*r)}g.save();g.translate(x,y);g.rotate(tilt);g.scale(on?.95:.8,on?.95:.8);
@@ -70,7 +86,7 @@ function scene(s,t){const D=SCENES[s.scene],cx=W/2;g.fillStyle='#120f12';R(0,0,W
   g.fillStyle='#a9ab8f';g.font='16px Makcha,serif';g.textAlign='center';g.fillText('임시 그림',640,482)}
  g.restore();
  const m=s.mood,F=D.face,b=Math.min(170,(VR-VL)*.27),fx=VR-b-18,fy=18;g.save();g.beginPath();g.rect(fx,fy,b,b);g.clip();g.fillStyle=C.wall;R(fx,fy,b,b);const im=F&&ready(m>.3&&F.좋음||m<-.3&&F.싫음||F.기본);
- if(im)g.drawImage(im,fx,fy,b,b);else{g.translate(fx+b/2,fy+b*.56);g.scale(b/215,b/215);if(BACK[s.scene])BACK[s.scene]();faceOf(s.scene,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[s.scene]()}g.restore();
+ if(im)g.drawImage(im,fx,fy,b,b);else if(RIG[s.scene]){const c=puppet(s.scene,m,(t%4.3)<.13,s.talking&&Math.sin(t*17)>0),F=RIG[s.scene].face;if(c)g.drawImage(c,...F,fx,fy+b*(1-F[3]/F[2])/2,b,b*F[3]/F[2])}else{g.translate(fx+b/2,fy+b*.56);g.scale(b/215,b/215);if(BACK[s.scene])BACK[s.scene]();faceOf(s.scene,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[s.scene]()}g.restore();
  g.strokeStyle=C.cream;g.lineWidth=2;g.strokeRect(fx,fy,b,b);
  glass(s);if(s.wary>0){g.fillStyle=`rgba(30,50,90,${s.wary/260})`;R(0,0,W,548)}if(s.hint)arrows(cx,300)}
 /* 홀의 깊이. fx 0: 원본, 1: 어둡게만, 2: 깊이 연출

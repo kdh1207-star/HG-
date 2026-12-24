@@ -152,12 +152,12 @@ async function story(){
   while(P.idx<vs.length){lab();save();await visit(vs[P.idx],P.night);P.idx++}
   lab();save();if(P.night<4)await shop();await afterhours();P.night++;P.idx=0;if(P.night<5)save()}
  P.night=5;save();await finale()}
-async function finale(){show(true);hud('막차가 떠난 뒤');let e=P.clues.length>=8?'open':P.clues.length>=5?'letter':'close';
+async function finale(){show(true);hud('막차가 떠난 뒤');let e=P.clues.length>=9?'open':P.clues.length>=6?'letter':'close';
  if(e=='open'){V.train=1;Sound.train();line('문이 열린다. 약속한 손님은 더 없는데.');await wait(1600);await enter('hanseo');const r=await serve(FINAL,1);if(r.how=='left')e='letter';else{await say(FINAL.talk,'한서');const c=await choose([{t:'다들 기다렸다고 말한다',v:1},{t:'잔을 하나 더 꺼낸다',v:2}]);await say(c==1?['…알아요. 노래 들었어요.']:['왼쪽 선반, 두 번째 병이요. 아직 거기 있네.'],'한서');await leave()}}
  if(!meta.ends.includes(e))meta.ends.push(e);saveMeta();store.set('run',null);show(false);
  const near=Object.keys(BOND).filter(g=>rel(g)==3).sort((a,b)=>P.bond[b]-P.bond[a]).map(g=>BOND[g].end);
- await card(ENDINGS[e].n,[...ENDINGS[e].t,...near.slice(0,2),`알아낸 것 ${P.clues.length} / 10`]);location.reload()}
-async function endless(){P=Object.assign(fresh(),{items:['ear']});show(true);let n=0,lost=0,prev='';const gs=['dokyung','miran','seonju','jaeha','ian'];
+ await card(ENDINGS[e].n,[...ENDINGS[e].t,...near.slice(0,2),`알아낸 것 ${P.clues.length} / ${Object.keys(CLUES).length}`]);location.reload()}
+async function endless(){P=Object.assign(fresh(),{items:['ear']});show(true);let n=0,lost=0,prev='';const gs=['rina','dokyung','miran','seonju','jaeha','ian'];
  while(lost<3){hud(`${n}잔  ${'○'.repeat(lost)}${'●'.repeat(3-lost)}`);let g;do g=rnd(gs);while(g==prev);prev=g;const base=rnd(Object.keys(BASES)),t=rnd(Object.keys(TEMPER));await enter(g);const r=await serve({g,base,order:[rnd(RANDOM_ORDER[base])],ask:RANDOM_HINT[t]},Math.min(6,n/4),t);if(r.how=='left')lost++;else{n++;await say(r.how=='full'?'잘 마셨어.':'…그래, 잘 마셨어.',GUESTS[g].n);await leave()}}
  const best=n>meta.best;if(best)meta.best=n;saveMeta();show(false);await card(`${n}잔`,[best?'가장 긴 밤이었다.':`가장 길었던 밤은 ${meta.best}잔.`]);location.reload()}
 
