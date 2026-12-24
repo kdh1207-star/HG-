@@ -14,6 +14,7 @@ b = io.BytesIO(); font.save(b)
 css = (S / "style.css").read_text("utf-8").replace("url(font.woff2)", "url(data:font/woff2;base64,%s)" % base64.b64encode(b.getvalue()).decode())
 html = (S / "index.html").read_text("utf-8").replace('<link rel="stylesheet" href="style.css">', "<style>" + css + "</style>")
 html = re.sub(r'<script src="(.+?)"></script>', lambda m: "<script>\n" + (S / m[1]).read_text("utf-8") + "</script>", html)
+html = re.sub(r"\.\./(assets/[\w/.-]+\.webp)", lambda m: "data:image/webp;base64," + base64.b64encode((R / m[1]).read_bytes()).decode(), html)
 (D / "index.html").write_text(html, "utf-8")
 if (R / "art").exists(): shutil.copytree(R / "art", D / "art", dirs_exist_ok=True)
 with zipfile.ZipFile(D / "makcha.zip", "w", zipfile.ZIP_DEFLATED) as z:

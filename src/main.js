@@ -7,7 +7,7 @@ let P=fresh(),meta=Object.assign({ends:[],best:0,vol:.6,fast:false,taught:false,
 const saveMeta=()=>store.set('meta',meta),save=()=>store.set('run',P);
 
 // 화면 상태. art.js가 매 프레임 읽습니다.
-const V={t:0,guest:null,show:0,goal:0,gx:0,mood:0,moodTo:0,lean:0,lx:0,ly:0,talking:false,trust:0,trustV:0,wary:0,x:.5,y:0,vx:0,vy:0,tx:.5,ty:0,shake:false,bar:false,hint:false,train:0,fade:0,lamp:1,own:{},dance:false,scene:null,lag:.5,lagv:0,lagy:0,lagyv:0};G.V=V;
+const V={t:0,guest:null,show:0,goal:0,gx:0,mood:0,moodTo:0,lean:0,lx:0,ly:0,talking:false,trust:0,trustV:0,wary:0,x:.5,y:0,vx:0,vy:0,tx:.5,ty:0,shake:false,bar:false,hint:false,train:0,fade:0,lamp:1,own:{},dance:false,scene:null,lampV:1,pick:false,hov:-1,lag:.5,lagv:0,lagy:0,lagyv:0};G.V=V;
 
 /* ── 셰이커 판정 ── */
 let K=null,held=false;
@@ -46,10 +46,12 @@ function frame(n){const dt=Math.min(.1,(n-last)/1000||0);last=n;V.t+=dt;const pa
  if(!paused&&!G.manual){pa+=dt;while(pa>=1/60){pa-=1/60;if(V.shake&&keys.size){V.tx=cl(V.tx+((keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0))*.028,0,1);V.ty=cl(V.ty+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0))*.028,0,1)}step()}ba+=dt;if(ba>=.5){ba-=.5;beat()}}
  const e=(a,b,r)=>a+(b-a)*Math.min(1,dt*r);V.show=e(V.show,V.goal,3.2);V.gx=e(V.gx,0,2.6);V.mood=e(V.mood,V.moodTo,6);V.trustV=e(V.trustV,V.trust,5);
  V.lean=e(V.lean,V.shake?(V.x-.5)*(V.dance?2.4:1.2):0,V.dance?12:4);V.lx=e(V.lx,V.shake?(V.x-.5)*2:Math.sin(V.t*.4)*.3,8);V.ly=e(V.ly,V.shake?1-V.y*.8:0,8);if(V.train>0)V.train=Math.max(0,V.train-dt/6);
- V.own.silver=P.items.includes('silver');Art.draw(V);requestAnimationFrame(frame)}
+ V.lampV=e(V.lampV,V.lamp,1.8);V.title=!$('#title').hidden;stat();V.own.silver=P.items.includes('silver');Art.draw(V);requestAnimationFrame(frame)}
+// 테이블 아래 왼쪽 칸
+let sk='';function stat(){const g=V.goal?V.guest:null,b=g?P.bond[g]||0:0,off=Math.floor(V.wary/20),key=[g,b,off].join();if(key==sk)return;sk=key;$('#stat').classList.toggle('none',!g||!BOND[g]);$('#gname').textContent=g?GUESTS[g].n:'';$('#grel').textContent=g&&BOND[g]?REL[rel(g)]:'';$('#aff').style.width=b+'%';[...$('#lamps').children].forEach((x,i)=>x.classList.toggle('x',i>=5-off))}
 const cv=$('#scene');const aim=e=>{const[a,b]=Art.toShaker(e.clientX,e.clientY,V.dance);V.tx=cl(a,0,1);V.ty=cl(b,0,1)};
-cv.addEventListener('pointerdown',e=>{Sound.start();if(V.shake){held=true;V.hint=false;try{cv.setPointerCapture(e.pointerId)}catch{}aim(e)}else advance()});
-cv.addEventListener('pointermove',e=>{if(held&&V.shake)aim(e)});['pointerup','pointercancel'].forEach(k=>cv.addEventListener(k,()=>held=false));
+cv.addEventListener('pointerdown',e=>{Sound.start();if(V.shake){held=true;V.hint=false;try{cv.setPointerCapture(e.pointerId)}catch{}aim(e)}else if(V.pick){const i=Art.hitBottle(e.clientX,e.clientY);if(i>=0)$('#opts').children[i].click()}else advance()});
+cv.addEventListener('pointermove',e=>{if(held&&V.shake)aim(e);if(V.pick){V.hov=Art.hitBottle(e.clientX,e.clientY)}cv.style.cursor=V.shake?'grab':V.pick&&V.hov>=0?'pointer':'default'});['pointerup','pointercancel'].forEach(k=>cv.addEventListener(k,()=>held=false));
 addEventListener('keydown',e=>{Sound.start();if(e.key=='Escape'){if(!$('#page').hidden)closePage&&closePage();else if(!$('#corner').hidden)settings();return}
  if(e.key.startsWith('Arrow')&&V.shake){keys.add(e.key);V.hint=false;e.preventDefault()}
  if((e.key==' '||e.key=='Enter')&&!V.shake&&document.activeElement.tagName!='BUTTON'){e.preventDefault();advance()}});
@@ -96,8 +98,8 @@ async function enter(id){Object.assign(V,{guest:id,show:0,goal:1,gx:-50,trust:0,
 async function leave(){V.goal=0;V.shake=V.dance=false;V.scene=null;await wait(700);V.guest=null;V.bar=false;V.wary=0;V.trust=0;line('')}
 async function serve(v,hard,type){const G0=GUESTS[v.g],name=v.name||G0.n;
  await say(v.order.slice(0,-1),name);line(v.order.at(-1),name);
- const b=await choose(Object.entries(BASES).map(([k,x])=>({t:x.n,d:x.d,v:k}))),right=v.base=='any'||b==v.base;
- if(right){V.trust=18;V.moodTo=.6}else if(!P.items.includes('label')){V.wary=20;V.moodTo=-.5;Sound.bulb()}
+ V.pick=true;const b=await choose(Object.entries(BASES).map(([k,x])=>({t:x.n,d:x.d,v:k}))),right=v.base=='any'||b==v.base;
+ V.pick=false;V.hov=-1;if(right){V.trust=18;V.moodTo=.6}else if(!P.items.includes('label')){V.wary=20;V.moodTo=-.5;Sound.bulb()}
  line(right?'고개를 끄덕인다.':'병을 한 번 더 본다.');
  const how=await play({t:type||G0.t,name,hard,ask:v.ask,done:'따른다',first:meta.taught?'':'셰이커를 잡고 흔든다.'});meta.taught=true;saveMeta();
  if(how=='left'){line('손님이 일어선다.');V.moodTo=-1;Sound.no();await wait(1100);await leave();return{how,tip:0}}
@@ -135,7 +137,7 @@ async function scene(g){if(!meta.adult)return false;const n=GUESTS[g].n;show(tru
  line(how=='left'?'손을 멈췄다. 서두르지 않기로 했다.':'창밖이 밝아 올 때까지 간판을 켜지 않았다.');await new Promise(r=>adv=r);V.scene=null;await bump(g,how=='left'?-5:10);return true}
 
 /* ── 밤 ── */
-function show(on){$('#hud').hidden=$('#corner').hidden=$('#talk').hidden=!on;$('#title').hidden=true}
+function show(on){$('#panel').hidden=$('#hud').hidden=$('#corner').hidden=$('#talk').hidden=!on;$('#title').hidden=true}
 async function shop(){const left=Object.entries(ITEMS).filter(([k])=>!P.items.includes(k));if(!left.length)return;V.lamp=.35;line('손님이 다 갔다. 새벽 시장이 열려 있다.');
  const c=await choose([...left.map(([k,i])=>({t:i.n,d:`${i.d}. ${won(i.p)}`,v:k,off:P.money<i.p})),{t:'그냥 닫는다',v:null}]);if(c){P.money-=ITEMS[c].p;P.items.push(c)}V.lamp=1;line('')}
 async function story(){

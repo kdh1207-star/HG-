@@ -6,21 +6,30 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--cream);f
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
 button:focus-visible,input:focus-visible{outline:2px solid var(--cream);outline-offset:4px}
 #scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#hud{position:fixed;left:24px;top:18px;display:flex;gap:22px;font-size:16px;pointer-events:none}
-#corner{position:fixed;right:16px;top:10px;display:flex;font-size:16px}
-#corner button{padding:8px 10px}#corner button:hover{color:var(--red)}#corner .new::after{content:"";display:inline-block;width:6px;height:6px;margin-left:5px;background:var(--red);vertical-align:middle}
-#talk{position:fixed;left:50%;transform:translateX(-50%);width:min(720px,100% - 40px);top:72.5%;bottom:10px;overflow:auto;scrollbar-width:none;pointer-events:none}
-#talk button{pointer-events:auto}
-#who{font-size:15px;color:var(--dim);min-height:1.5em}
-#line{font-size:21px;min-height:1.65em}
-#opts{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:8px}
-#opts button{padding:7px 0;border-bottom:1px solid var(--dim)}
-#opts button:hover,#menu button:hover,#sheet button:hover:not(:disabled){color:#ff7a5e;border-color:var(--red)}
-#opts small,#sheet small{color:var(--dim);font-size:15px;margin-left:8px}
+/* 바 테이블 아래 칸. 1280x720 기준 좌표를 화면 크기에 맞춰 늘립니다. */
+#panel{position:fixed;left:var(--ox);top:var(--oy);width:1280px;height:720px;transform-origin:0 0;transform:scale(var(--k));pointer-events:none}
+#panel button{pointer-events:auto}
+#stat{position:absolute;left:48px;top:582px;width:292px}#stat h2{font-size:27px;font-weight:400;line-height:1.2;min-height:33px}#stat small{font-size:16px;color:#d9b765;margin-left:10px}
+#gauge{display:grid;grid-template-columns:50px 1fr;align-items:center;gap:8px 0;font-size:16px;line-height:1.3;color:#c9c3a4;margin-top:8px}
+.bar{height:12px;background:#0a0605;position:relative}.bar i{position:absolute;inset:0 auto 0 0;background:var(--red);transition:width .6s}.bar b{position:absolute;top:-3px;width:2px;height:18px;background:var(--cream)}
+#lamps{display:flex;gap:12px}#lamps i{width:15px;height:17px;border-radius:50%;background:#f4e7b8;box-shadow:0 0 9px #f4d78a;transition:.3s}#lamps i.x{background:#3b3029;box-shadow:none}
+#stat.none #gauge{visibility:hidden}
+#talk{position:absolute;left:404px;top:580px;width:566px;height:120px;display:flex;flex-direction:column;overflow:auto;scrollbar-width:none}
+#line{font-size:21px;line-height:1.5;min-height:1.5em}
+#opts{display:flex;flex-wrap:wrap;gap:0 24px;margin-top:auto}
+#opts button{padding:4px 0;border-bottom:1px solid var(--dim)}
+#opts button:hover:not(:disabled),#menu button:hover,#sheet button:hover:not(:disabled){color:#ff7a5e;border-color:var(--red)}
+#opts small,#sheet small{color:#b9b497;font-size:15px;margin-left:7px}
 button:disabled{opacity:.45;cursor:default}
-#title{position:fixed;left:8vw;bottom:9vh}
-#title h1{font-size:clamp(76px,15vw,168px);line-height:1;font-weight:400;margin-bottom:26px}
-#menu{display:flex;gap:30px;flex-wrap:wrap;font-size:20px}#menu button{padding:8px 0;border-bottom:1px solid var(--dim)}
+#panel aside{position:absolute;left:1036px;top:584px;width:198px;text-align:right}#hud span{display:block;font-size:24px;line-height:1.3}#hud #cash{font-size:18px;color:#d9b765}
+#corner{display:flex;gap:18px;justify-content:flex-end;margin-top:8px;font-size:17px}#corner button{padding:4px 0}#corner button:hover{color:#ff7a5e}#corner .new::after{content:"";display:inline-block;width:7px;height:7px;margin-left:5px;background:#ff7a5e;vertical-align:middle}
+.small #line{font-size:27px;line-height:1.35}.small #opts{font-size:24px}.small #opts small{display:none}.small #stat h2{font-size:32px}.small #gauge,.small #corner{font-size:21px}
+/* 세로 화면: 칸을 테이블 아래로 풀어 놓습니다. */
+.tall #panel{left:0;top:calc(var(--k)*560px);width:100%;height:auto;bottom:0;transform:none;display:grid;grid-template:auto 1fr/1fr auto;gap:14px 20px;padding:14px 18px 18px;background:#24150e}
+.tall #panel>*{position:static;width:auto;height:auto}.tall #talk{grid-area:2/1/3/3}.tall #opts{margin-top:18px;gap:6px 26px}.tall #opts button{padding:9px 0}.tall #stat h2{font-size:23px}.tall #gauge{grid-template-columns:44px minmax(110px,170px);font-size:15px}.tall #hud span{font-size:19px}.tall #corner button{padding:8px 0}
+#title{position:fixed;inset:0;text-align:center;pointer-events:none}
+#title h1{position:absolute;left:0;right:0;top:calc(var(--oy) + var(--k)*170px);font-size:calc(var(--k)*200px);line-height:1;font-weight:400;text-shadow:0 0 40px #0008}
+#menu{position:absolute;left:20px;right:20px;top:calc(var(--oy) + var(--k)*612px);display:flex;gap:4px 34px;flex-wrap:wrap;justify-content:center;font-size:20px}#menu button{pointer-events:auto;padding:8px 0;border-bottom:1px solid var(--dim)}
 #card{position:fixed;inset:0;background:var(--ink);display:grid;place-content:center;justify-items:start;padding:28px;cursor:pointer}
 #card h2{font-size:44px;font-weight:400;margin-bottom:12px}#card p{font-size:20px;max-width:34em;animation:in .9s both}
 @keyframes in{from{opacity:0}}
@@ -32,6 +41,5 @@ button:disabled{opacity:.45;cursor:default}
 #sheet .pick button{display:block;width:100%;border-bottom:1px solid #1a272333;margin:0}
 #sheet label{display:flex;gap:16px;align-items:center;padding:8px 0}#sheet label span{width:7em}#sheet input{flex:1;accent-color:#9d2b18}
 #sheet footer{margin-top:22px}
-@media(max-width:560px){#talk{top:70%}#line{font-size:18px}#opts{gap:2px 20px}#hud{left:16px;gap:14px;font-size:15px}#corner{right:6px;font-size:15px}#sheet{padding:22px 20px}}
-@media(max-height:480px){#talk{top:64%}#line{font-size:17px}#opts button{padding:3px 0}#who{display:none}}
+@media(max-width:560px){#sheet{padding:22px 20px}}
 @media(prefers-reduced-motion:reduce){#card p{animation:none}}

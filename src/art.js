@@ -1,9 +1,12 @@
 // 화면 그리기. 손님은 GUESTS[].art에 이미지를 넣으면 그 이미지로 바뀝니다.
 const Art=(()=>{
 const C={ink:'#0b1a17',wall:'#1b4a3f',wall2:'#16403637',mid:'#2d6656',cream:'#eadfbe',red:'#cf4129',dark:'#102a24'};
-const cv=document.getElementById('scene'),g=cv.getContext('2d');let W=1280,H=720,k=1;
+const cv=document.getElementById('scene'),g=cv.getContext('2d');const W=1280,H=720;let k=1,ox=0,oy=0,VL=0,VR=1280; // VL, VR: 실제로 보이는 왼쪽과 오른쪽 끝
+const SRC={city:'../assets/bar/city.webp',hall:'../assets/bar/hall.webp',bar:'../assets/bar/bar.webp'};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-function size(){const d=Math.min(2,devicePixelRatio||1);cv.width=innerWidth*d;cv.height=innerHeight*d;k=cv.height/H;W=cv.width/k}
+function size(){const w=innerWidth,h=innerHeight,d=Math.min(2,devicePixelRatio||1),tall=w/h<1.15,B=document.body.classList;cv.width=w*d;cv.height=h*d;
+ k=tall?Math.max(w/W,h*.55/560):Math.min(w/W,h/H);ox=(w-W*k)/2;oy=tall?0:(h-H*k)/2;VL=Math.max(0,-ox/k);VR=Math.min(W,(w-ox)/k);size.d=d;
+ B.toggle('tall',tall);B.toggle('small',!tall&&k<.65);for(const[n,v]of[['--k',k],['--ox',ox+'px'],['--oy',oy+'px']])document.documentElement.style.setProperty(n,v)}
 addEventListener('resize',size);size();
 const el=(x,y,a,b,r=0)=>{g.beginPath();g.ellipse(x,y,a,b,r,0,7);g.fill()},
  poly=(...p)=>{g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()},
@@ -42,48 +45,52 @@ function guest(s,t){const id=s.guest;if(!id||s.show<=.01)return;const m=s.mood,b
  g.save();g.globalAlpha=s.show;const z=1.12-back*.2+s.trust/1500;g.translate(W/2+s.gx+(s.dance?(s.x-.5)*reach()*1.1:lean*16),254+(s.dance?30-s.y*60:0)+(1-s.show)*18+(calm?0:Math.sin(t*1.5)*2)+back*14);g.scale(z,z);
  const a=GUESTS[id].art;if(a){const im=img(m>.3&&a.좋음||m<-.3&&a.싫음||a.기본);if(im.complete&&im.naturalWidth){const h=440,w=h*im.naturalWidth/im.naturalHeight;g.drawImage(im,-w/2,-110,w,h)}g.restore();return}
  g.save();g.rotate((s.dance&&!calm?(s.lag-.5)*2.4:lean)*.05);if(BACK[id])BACK[id]();g.restore();BODY[id]();g.save();g.rotate(lean*.05);faceOf(id,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[id]();g.restore();g.restore()}
-function shaker(s){const x=W/2+(s.x-.5)*2*reach(),y=478-s.y*110,tilt=calm?0:Math.max(-.6,Math.min(.6,s.vx*.13));g.save();g.translate(x,y);g.rotate(tilt);
+function shaker(s){const on=s.shake,x=on?W/2+(s.x-.5)*2*reach():Math.min(752,VR-150),y=(on?462:474)-(on?s.y*110:0),tilt=!on?0:calm?0:Math.max(-.6,Math.min(.6,s.vx*.13));if(!on){g.fillStyle='#0005';el(x,y+52,34,8)}g.save();g.translate(x,y);g.rotate(tilt);g.scale(on?.95:.8,on?.95:.8);
  const st=s.own.silver;g.fillStyle=st?'#d9dccf':'#a7ab98';path('M-29-34L-23 66Q0 74 23 66L29-34Z');g.fillStyle=st?'#eef0e4':'#c2c5b2';path('M-29-38L-21-78Q0-90 21-78L29-38Z');R(-13,-104,26,20);g.fillStyle='#0b1a1755';path('M8-34L8 70Q18 69 23 66L29-34Z');g.fillStyle=C.ink;R(-30,-39,60,4);
  g.restore();
  if(s.hint)arrows(x,y,62,s.t)}
 function arrows(x,y,d=190,t=performance.now()/1000){g.strokeStyle=C.cream;g.lineWidth=2;g.globalAlpha=.5+.4*Math.sin(t*4);path(`M${x-d} ${y}l-24 0l8-7m-8 7l8 7M${x+d} ${y}l24 0l-8-7m8 7l-8 7`,1);g.globalAlpha=1}
-const reach=()=>Math.min(250,W*.32);
-function glass(s){const x=W/2+Math.min(420,W/2-44),y=498;g.fillStyle=C.red;const h=74*s.trustV/100;if(h>1){const w=17+7*h/74;poly(x-17,y-4,x-w,y-4-h,x+w,y-4-h,x+17,y-4)}
- g.strokeStyle=C.cream;g.lineWidth=2.5;path(`M${x-27} ${y-88}L${x-19} ${y-1}L${x+19} ${y-1}L${x+27} ${y-88}`,1);g.lineWidth=2;path(`M${x-32} ${y-41}l-10 0`,1)}
+const reach=()=>Math.min(250,(VR-VL)*.32);
+function glass(s){const x=Math.min(868,VR-50),y=514,f=s.trustV/100;g.fillStyle='#0005';el(x,y+2,36,8);if(f>.01){const h=78*f,w=23+7*f;g.fillStyle='#cf4129e0';poly(x-23,y-4,x-w,y-4-h,x+w,y-4-h,x+23,y-4);g.fillStyle='#ff8a6a66';el(x,y-4-h,w,3)}
+ g.fillStyle='#ffffff12';poly(x-32,y-92,x-25,y,x+25,y,x+32,y-92);g.strokeStyle=C.cream;g.lineWidth=2.5;g.lineCap='round';path(`M${x-32} ${y-92}L${x-25} ${y}L${x+25} ${y}L${x+32} ${y-92}`,1);g.lineWidth=2;path(`M${x-38} ${y-43}l-9 0`,1);g.strokeStyle='#ffffff55';path(`M${x+22} ${y-80}L${x+18} ${y-14}`,1)}
+// 술병. 고를 차례가 되면 직접 누를 수 있습니다.
+const BOT=[['진','#6f9c8e',66],['럼','#a34a34',58],['위스키','#c08c42',70],['약초술','#4d6b43',56]];
+const botX=i=>VL>200?VL+30+i*46:72+i*64,botZ=()=>VL>200?.74:1;
+function bottles(s,t){BOT.forEach(([n,c,h],i)=>{const x=botX(i),y=i%2?522:515,z=botZ(),on=s.pick&&s.hov==i;g.save();g.translate(x,y);g.scale(z,z);g.fillStyle='#0005';el(3,2,30,7);
+  if(s.pick){g.fillStyle=`rgba(255,214,140,${on?.55:.2+.1*Math.sin(t*3)})`;el(0,2,40,11)}g.translate(0,on?-7:0);
+  g.fillStyle=c;path(`M-23 0V${-h}Q-23 ${-h-16}-9 ${-h-24}V${-h-54}H9V${-h-24}Q23 ${-h-16} 23 ${-h}V0Z`);g.fillStyle='#ffffff2e';R(-18,-h+2,5,h-8);g.fillStyle='#0004';R(12,-h+2,11,h-2);g.strokeStyle='#120b08';g.lineWidth=2.5;path(`M-23 0V${-h}Q-23 ${-h-16}-9 ${-h-24}V${-h-54}H9V${-h-24}Q23 ${-h-16} 23 ${-h}V0Z`,1);
+  g.fillStyle='#1c120d';R(-11,-h-62,22,12);g.fillStyle='#e4d6b0';R(-22,-h*.74,44,30);g.fillStyle='#1a2723';g.font='15px Makcha,serif';g.textAlign='center';g.fillText(n,0,-h*.74+21);g.restore()})}
+function hitBottle(px,py){const x=(px-ox)/k,y=(py-oy)/k;for(let i=0;i<4;i++)if(Math.abs(x-botX(i))<27*botZ()&&y>385&&y<530)return i;return-1}
 // 성인 장면. SCENES에 넣은 그림을 마우스에 맞춰 움직입니다. 그림이 없으면 임시 도형을 그립니다.
 const ready=src=>{const i=img(src);return i.complete&&i.naturalWidth?i:null};
-function scene(s,t){const D=SCENES[s.scene],cx=W/2;g.fillStyle='#120f12';R(0,0,W,H);const f=Math.min(1,W/900),ox=cx-640*f;
- g.save();g.translate(ox,(1-f)*200);g.scale(f,f);
+function scene(s,t){const D=SCENES[s.scene],cx=W/2;g.fillStyle='#120f12';R(0,0,W,548);const f=Math.min(1,(VR-VL)/900);
+ g.save();g.translate(cx-640*f,(1-f)*200);g.scale(f,f);
  if(D.frames&&D.frames.length){const im=ready(D.frames[Math.round(s.x*(D.frames.length-1))]);if(im){const h=510,w=h*im.naturalWidth/im.naturalHeight;g.drawImage(im,640-w/2,0,w,h)}}
  else if(D.layers&&D.layers.length)for(const l of D.layers){const im=ready(l.src);if(!im)continue;const q=l.lag||0,x=(s.x+(s.lag-s.x)*q-.5)*2,y=(s.y+(s.lagy-s.y)*q-.5)*2;g.save();g.translate(l.x+x*(l.mx||0),l.y-y*(l.my||0));g.rotate(x*(l.rot||0));g.drawImage(im,-l.w/2,-l.w*im.naturalHeight/im.naturalWidth/2,l.w,l.w*im.naturalHeight/im.naturalWidth);g.restore()}
  else{const X=v=>400+v*480,Y=v=>400-v*190,x=X(s.x),y=Y(s.y),q=1+Math.min(.35,Math.abs(s.vx)*.09);g.strokeStyle=C.cream;g.lineWidth=14;g.lineCap='round';g.beginPath();g.moveTo(x,y-50);g.quadraticCurveTo(x,y-110,X(s.lag),Y(s.lagy)-125);g.stroke();g.fillStyle=s.trust<35?'#6f86b8':s.trust<70?'#c98a5a':'#d9636b';el(x,y,62*q,62/q);
   g.fillStyle='#a9ab8f';g.font='16px Makcha,serif';g.textAlign='center';g.fillText('임시 그림',640,482)}
  g.restore();
- const m=s.mood,F=D.face,b=Math.min(170,W*.27),fx=W-b-18,fy=64;g.save();g.beginPath();g.rect(fx,fy,b,b);g.clip();g.fillStyle=C.wall;R(fx,fy,b,b);const im=F&&ready(m>.3&&F.좋음||m<-.3&&F.싫음||F.기본);
+ const m=s.mood,F=D.face,b=Math.min(170,(VR-VL)*.27),fx=VR-b-18,fy=18;g.save();g.beginPath();g.rect(fx,fy,b,b);g.clip();g.fillStyle=C.wall;R(fx,fy,b,b);const im=F&&ready(m>.3&&F.좋음||m<-.3&&F.싫음||F.기본);
  if(im)g.drawImage(im,fx,fy,b,b);else{g.translate(fx+b/2,fy+b*.56);g.scale(b/215,b/215);if(BACK[s.scene])BACK[s.scene]();faceOf(s.scene,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[s.scene]()}g.restore();
  g.strokeStyle=C.cream;g.lineWidth=2;g.strokeRect(fx,fy,b,b);
- glass(s);if(s.wary>0){g.fillStyle=`rgba(30,50,90,${s.wary/260})`;R(0,0,W,498)}if(s.hint)arrows(cx,300)}
-function draw(s){const t=s.t;g.setTransform(k,0,0,k,0,0);const cx=W/2;
- g.fillStyle=C.wall;R(0,0,W,H);
- // 벽널
- g.fillStyle='#16403690';for(let x=cx%96-96;x<W;x+=96)R(x,0,3,H);R(0,372,W,6);
- // 창과 비, 지나가는 막차
- const ww=Math.min(330,W*.36),wx=Math.max(-ww*.42,cx-560),wy=78,wh=236;g.save();g.beginPath();g.rect(wx,wy,ww,wh);g.clip();g.fillStyle='#0f2b2a';R(wx,wy,ww,wh);
- g.fillStyle='#17393a';R(wx,wy+150,ww,90);g.fillStyle='#c9a65a';[.2,.62,.86].forEach((p,i)=>R(wx+ww*p,wy+126+i*8,5,5));
- if(s.train>0){const tx=wx+ww-(1-s.train)*(ww+900);g.fillStyle='#091614';R(tx,wy+112,900,84);g.fillStyle=C.cream;for(let i=0;i<14;i++)R(tx+18+i*63,wy+128,42,30)}
- g.strokeStyle='#eadfbe38';g.lineWidth=1.5;g.beginPath();drops.forEach(([a,b,v])=>{const y=wy+((b+(calm?0:t*v))%1)*(wh+30)-20,x=wx+a*ww;g.moveTo(x,y);g.lineTo(x-4,y+20)});g.stroke();g.restore();
- g.strokeStyle=C.dark;g.lineWidth=12;g.strokeRect(wx,wy,ww,wh);g.lineWidth=6;path(`M${wx+ww/2} ${wy}L${wx+ww/2} ${wy+wh}`,1);
- // 술 선반
- const sx=Math.min(cx+230,W-120);if(W>700){g.fillStyle=C.dark;R(sx,206,330,9);R(sx,322,330,9);const col=['#2d6656','#8f3a2c','#c9a65a','#3a4a44','#cbbf97'];for(let i=0;i<14;i++){const x=sx+14+(i%7)*45,y=i<7?206:322,h=54+(i*37%30),w=18+(i*13%9);g.fillStyle=col[(i*3)%5];R(x,y-h,w,h);R(x+w/2-4,y-h-17,8,18);g.fillStyle='#eadfbe66';if(i%3)R(x+3,y-h*.55,w-6,h*.24)}}
- // 등 다섯 개: 손님이 예민해질수록 하나씩 꺼집니다.
- const off=Math.floor(s.wary/20+.001);g.fillStyle=`rgba(234,223,190,${.13*(1-s.wary/130)*s.lamp})`;poly(cx-120,34,cx+120,34,cx+360,500,cx-360,500);
- guest(s,t);
- g.fillStyle=C.ink;R(cx-128,0,3,28);R(cx+125,0,3,28);g.fillStyle='#091512';R(cx-150,26,300,10);
- for(let i=0;i<5;i++){const x=cx-112+i*56,on=s.lamp&&i<5-off;g.fillStyle='#091512';R(x-7,34,14,9);g.fillStyle=on?'#f4e7b8':'#31483f';el(x,53,10,12)}
- // 카운터
- g.fillStyle='#27493d';R(0,498,W,12);g.fillStyle=C.ink;R(0,510,W,H-510);
- if(s.bar)glass(s);if(s.shake&&!s.dance)shaker(s);if(s.dance&&s.hint&&!s.scene)arrows(cx,300);if(s.scene)scene(s,t);
- if(s.fade>0){g.fillStyle=`rgba(11,26,23,${s.fade})`;R(0,0,W,H)}}
+ glass(s);if(s.wary>0){g.fillStyle=`rgba(30,50,90,${s.wary/260})`;R(0,0,W,548)}if(s.hint)arrows(cx,300)}
+function draw(s){const t=calm?0:s.t,L=s.lampV,cx=W/2,city=ready(SRC.city),hall=ready(SRC.hall),bar=ready(SRC.bar);
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#0c0806';g.fillRect(0,0,cv.width,cv.height);const d=size.d;g.setTransform(k*d,0,0,k*d,ox*d,oy*d);g.save();g.beginPath();g.rect(0,0,W,H);g.clip();
+ if(s.scene)scene(s,s.t);else{
+ // 창밖: 도시, 지나가는 막차, 비
+ g.save();g.beginPath();g.rect(72,72,378,224);g.clip();if(city)g.drawImage(city,38-s.lean*9+Math.sin(t*.12)*5,56,452,254);
+ if(s.train>0){const x=470-(1-s.train)*1150;g.fillStyle='#05090a';R(x,222,660,30);g.fillStyle='#ffd98c';for(let i=0;i<20;i++)R(x+10+i*32,229,21,11);g.fillStyle='#ffd98c22';R(x,252,660,26)}
+ g.strokeStyle='#cfe0e055';g.lineWidth=1.2;g.beginPath();drops.forEach(([a,b,v])=>{const y=66+((b+t*v*1.5)%1)*250-12,x=74+a*376;g.moveTo(x,y);g.lineTo(x-4,y+17)});g.stroke();g.restore();
+ if(hall)g.drawImage(hall,0,0,W,H);
+ // 손님이 예민해지면 푸르게 식고, 간판을 끄면 어두워집니다.
+ if(s.wary>0){g.fillStyle=`rgba(10,26,58,${s.wary/230})`;R(0,0,W,430)}if(L<.99){g.fillStyle=`rgba(5,8,14,${(1-L)*.8})`;R(0,0,W,430)}
+ g.save();g.beginPath();g.rect(0,0,W,440);g.clip();g.translate(64,-22);g.scale(.9,.9);guest(s,s.t);g.restore()}
+ if(bar){if(s.scene)g.drawImage(bar,0,1151,2688,361,0,548,W,172);else g.drawImage(bar,0,0,W,H)}
+ if(!s.scene){if(!s.title){bottles(s,t);if(s.bar)glass(s);if(!s.dance)shaker(s)}
+  if(L<.99){g.fillStyle=`rgba(5,8,14,${(1-L)*.45})`;R(0,430,W,118)}
+  const w=(.1+.16*(1-L))*(1-s.wary/140)*(1+(calm?0:Math.sin(s.t*9)*.02+Math.sin(s.t*2.3)*.03)),q=g.createRadialGradient(cx,250,20,cx,250,400);q.addColorStop(0,`rgba(255,190,110,${w})`);q.addColorStop(1,'rgba(255,190,110,0)');g.globalCompositeOperation='screen';g.fillStyle=q;R(0,0,W,548);g.globalCompositeOperation='source-over';
+  if(s.dance&&s.hint)arrows(cx,240)}
+ g.restore()}
 // 화면 좌표를 셰이커 좌표(0~1)로
-function toShaker(px,py,big){const x=px/innerWidth*W,y=py/innerHeight*H;return big?[(x-W/2)/(2*reach())+.5,(430-y)/250]:[(x-W/2)/(2*reach())+.5,(478-y)/110]}
-return{draw,toShaker,guest}})();
+function toShaker(px,py,big){const x=(px-ox)/k,y=(py-oy)/k;return[(x-W/2)/(2*reach())+.5,big?(410-y)/250:(462-y)/110]}
+return{draw,toShaker,guest,hitBottle}})();
