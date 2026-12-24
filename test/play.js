@@ -11,6 +11,8 @@ function bot(mode){ // 페이지 안에서 실행
   if(!q('#page').hidden){const v=all.find(v=>q('#sheet h3').textContent.includes(v.say));const b=[...document.querySelectorAll('#sheet .pick button')].find(b=>b.textContent==FACTS[v.lie]);return (b||q('#sheet footer button')).click()}
   if(V.shake&&G.K&&!G.K.over){const K=G.K;let n=0;while(!K.over&&n++<60*180){const T=n/60;const[h,a]=mode=='wild'?[4,.3]:mode=='idle'?[0,0]:hands[temper()](T);ph+=h/60;V.tx=a?.5+a*Math.sin(ph*6.283):V.tx;G.step();if(n%30==0)G.beat();if(mode=='lazy'&&V.trust>=50&&!K.over){const b=by('따른다')||by('여기까지');if(b)b.click();break}}
    log.push([(V.scene?'장면:':V.dance?'춤:':'')+V.guest,+(n/60).toFixed(0),Math.round(V.trust),Math.round(V.wary)]);if(mode=='idle')K.end('left');return}
+  if(V.pour){let n=0;while(n++<60*60){V.tiltTo=mode=='wild'?1:V.fill<V.mark-.035?.62:0;G.pourStep();if(mode=='wild'?V.left<=0&&n>240:V.fill>V.mark-.035&&!V.flow&&!V.land&&V.tilt<.05)break}V.tiltTo=0;for(let i=0;i<60;i++)G.pourStep();
+   log.push(['잔:'+V.drink,+(n/60).toFixed(1),+V.fill.toFixed(2),+V.mark.toFixed(2),V.spilt?'넘침':Math.abs(V.fill-V.mark)<=V.tol?'딱':'빗나감']);const b=by('건넨다');if(!b)throw Error('건넨다 단추가 안 열림');return b.click()}
   const line=q('#line').textContent;
   if(by('넘어간다')){const v=all.find(v=>v.say==line);if(!v)return;return by(mode=='good'&&v.lie?'짚는다':'넘어간다').click()}
   const bs=[...document.querySelectorAll('#opts button')].filter(b=>!b.disabled);

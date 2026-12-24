@@ -7,7 +7,8 @@ let P=fresh(),meta=Object.assign({ends:[],best:0,vol:.6,fast:false,taught:false,
 const saveMeta=()=>store.set('meta',meta),save=()=>store.set('run',P);
 
 // 화면 상태. art.js가 매 프레임 읽습니다.
-const V={t:0,guest:null,show:0,goal:0,gx:0,mood:0,moodTo:0,lean:0,lx:0,ly:0,talking:false,trust:0,trustV:0,wary:0,x:.5,y:0,vx:0,vy:0,tx:.5,ty:0,shake:false,bar:false,hint:false,train:0,fade:0,lamp:1,own:{},dance:false,scene:null,lampV:1,px:0,mx:0,focus:0,pick:false,hov:-1,lag:.5,lagv:0,lagy:0,lagyv:0};G.V=V;
+const V={t:0,guest:null,show:0,goal:0,gx:0,mood:0,moodTo:0,lean:0,lx:0,ly:0,talking:false,trust:0,trustV:0,wary:0,x:.5,y:0,vx:0,vy:0,tx:.5,ty:0,shake:false,bar:false,hint:false,train:0,fade:0,lamp:1,own:{},dance:false,scene:null,lampV:1,px:0,mx:0,focus:0,pick:false,hov:-1,lag:.5,lagv:0,lagy:0,lagyv:0,
+ ang:0,angv:0,frost:0,hits:0,hitp:0,hitx:0,hity:0,pour:false,tilt:0,tiltv:0,tiltTo:0,flow:0,land:0,fill:0,left:1,mark:.6,tol:.06,over:0,drink:'gin'};G.V=V;
 
 /* ── 셰이커 판정 ── */
 let K=null,held=false;
@@ -32,31 +33,57 @@ function beat(){if(!K||K.over)return;K.time+=.5;const r=judge(),hard=(1+K.hard*.
  if(V.trust>=50&&K.pourBtn)K.pourBtn.disabled=false;
  if(V.wary>=100)K.end('left');else if(V.trust>=100)K.end('full')}
 G.beat=beat;
-function step(){ // 초당 60번
- if(!V.shake)return;const k=(P.items.includes('silver')?260:190)-V.wary*1.1,c=26;
- V.vx+=((V.tx-V.x)*k-V.vx*c)/60;V.vy+=((V.ty-V.y)*k-V.vy*c)/60;V.x=cl(V.x+V.vx/60,0,1);V.y=cl(V.y+V.vy/60,0,1);
+// 손을 따라가는 셰이커. 초당 60번 부르고, 안에서 두 번 나눠 계산합니다.
+// 빠르게 따라붙되 끝에서 살짝 출렁이게 해서 손맛을 냅니다. 손님이 예민해지면 조금 무거워집니다.
+function step(){
+ if(!V.shake)return;const k=(P.items.includes('silver')?3000:2200)-V.wary*8,c=2*Math.sqrt(k)*.82,h=1/120,ox=V.x,oy=V.y,ovx=V.vx,ovy=V.vy;
+ for(let i=0;i<2;i++){V.vx+=((V.tx-V.x)*k-V.vx*c)*h;V.vy+=((V.ty-V.y)*k-V.vy*c)*h;V.x+=V.vx*h;V.y+=V.vy*h}
+ V.x=cl(V.x,-.02,1.02);V.y=cl(V.y,-.03,1.04);
+ // 기울기: 움직이는 쪽으로 눕고, 방향을 꺾으면 출렁입니다.
+ const to=cl(V.vx*.085+(V.x-.5)*.16,-.62,.62);V.angv+=((to-V.ang)*520-V.angv*24)/60;V.ang=cl(V.ang+V.angv/60,-.8,.8);
  V.lagv+=((V.x-V.lag)*80-V.lagv*7)/60;V.lagyv+=((V.y-V.lagy)*80-V.lagyv*7)/60;V.lag+=V.lagv/60;V.lagy+=V.lagyv/60; // 머리카락처럼 늦게 따라오는 부분
  if(!K)return;K.hand.push(V.tx+V.ty*.35);K.ball.push(V.x);if(K.hand.length>120){K.hand.shift();K.ball.shift()}
- const s=Math.sign(V.vx);if(s&&s!=K.dir&&Math.abs(V.vx)>.15){K.dir=s;if(!V.dance)Sound.ice(Math.abs(V.vx)/3+K.peak/4);K.peak=0}K.peak=Math.max(K.peak,Math.abs(V.vx))}
+ // 가로든 세로든 방향을 꺾는 순간 얼음이 벽에 부딪힙니다.
+ const knock=(v,o,d,pk)=>{const s=Math.sign(v);K[pk]=Math.max(K[pk],Math.abs(v));if(s&&s!=K[d]&&Math.abs(v)>.12){const f=K[d]?cl(K[pk]/3.2,0,1):0;K[d]=s;K[pk]=0;return f}return 0};
+ const f=Math.max(knock(V.vx,ovx,'dir','peak'),knock(V.vy*.6,ovy,'diry','peaky'));
+ if(f>.05&&!V.dance&&V.t-K.hit>.05){K.hit=V.t;V.hits++;V.hitp=f;V.hitx=-Math.sign(V.vx);V.hity=Math.sign(V.vy);Sound.ice(f);if(held&&navigator.vibrate)try{navigator.vibrate(4+f*9|0)}catch{}}}
 G.step=step;
+/* ── 따르기 ──
+   기울인 만큼 흐릅니다. 조금 기울이면 가늘게, 많이 기울이면 콸콸 나옵니다.
+   줄기가 잔에 닿기까지 시간이 걸려서, 세우고 나서도 조금 더 찹니다. */
+const POUR={gin:.68,rum:.56,whisky:.38,herb:.46},FULL=1.3; // 술마다 알맞은 양(잔 높이의 비율), 셰이커에 든 양
+let drops=[];
+function pourStep(){if(!V.pour)return;
+ V.tiltv+=((V.tiltTo-V.tilt)*420-V.tiltv*34)/60;V.tilt=cl(V.tilt+V.tiltv/60,0,1);
+ const th=.42+.2*(1-V.left/FULL),f=V.tilt>th&&V.left>0?Math.min(1,(V.tilt-th)/(1-.42))**1.35*.72:0;
+ V.flow=f;V.left=Math.max(0,V.left-f/60);drops.push(f/60);const n=drops.length>9?drops.shift():0;V.land=n*60;V.fill+=n;
+ if(V.fill>1){V.over+=V.fill-1;V.fill=1;if(V.over>.015&&!V.spilt){V.spilt=true;V.moodTo=-1;V.wary=cl(V.wary+15);Sound.bulb()}}
+ if(V.giveBtn)V.giveBtn.disabled=V.fill<.04||f>0||V.land>0}
+G.pourStep=pourStep;
 
 /* ── 화면 순환 ── */
-addEventListener('pointermove',e=>{if(e.pointerType!='touch'&&!V.shake)V.mx=(e.clientX/innerWidth-.5)*2});
+addEventListener('pointermove',e=>{if(e.pointerType!='touch'&&!V.shake&&!V.pour)V.mx=(e.clientX/innerWidth-.5)*2});
 const noMouse=matchMedia('(hover:none)').matches; // 휴대폰은 마우스가 없으니 천천히 저절로 움직입니다.
 let last=0,pa=0,ba=0;const keys=new Set();
 function frame(n){const dt=Math.min(.1,(n-last)/1000||0);last=n;V.t+=dt;const paused=!$('#page').hidden;
- if(!paused&&!G.manual){pa+=dt;while(pa>=1/60){pa-=1/60;if(V.shake&&keys.size){V.tx=cl(V.tx+((keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0))*.028,0,1);V.ty=cl(V.ty+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0))*.028,0,1)}step()}ba+=dt;if(ba>=.5){ba-=.5;beat()}}
- const e=(a,b,r)=>a+(b-a)*Math.min(1,dt*r);V.show=e(V.show,V.goal,3.2);V.gx=e(V.gx,0,2.6);V.mood=e(V.mood,V.moodTo,6);V.trustV=e(V.trustV,V.trust,5);
- V.lean=e(V.lean,V.shake?(V.x-.5)*(V.dance?2.4:1.2):0,V.dance?12:4);V.lx=e(V.lx,V.shake?(V.x-.5)*2:Math.sin(V.t*.4)*.3,8);V.ly=e(V.ly,V.shake?1-V.y*.8:0,8);if(V.train>0)V.train=Math.max(0,V.train-dt/6);
- V.lampV=e(V.lampV,V.lamp,1.8);if(!V.shake)V.px=e(V.px,V.mx+Math.sin(V.t*.35)*(noMouse?.7:.1),1.8);V.focus=e(V.focus,V.shake?1:0,2.2);/* 손으로 움직이는 동안 배경은 멈춥니다. */V.title=!$('#title').hidden;stat();V.own.silver=P.items.includes('silver');Art.draw(V);requestAnimationFrame(frame)}
+ if(!paused&&!G.manual){pa+=dt;while(pa>=1/60){pa-=1/60;if(V.pour){if(keys.has('ArrowRight')||keys.has('ArrowDown'))V.tiltTo=cl(V.tiltTo+.014,0,1);else if(!held)V.tiltTo=Math.max(0,V.tiltTo-.09);pourStep()}if(V.shake&&keys.size){V.tx=cl(V.tx+((keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0))*.028,0,1);V.ty=cl(V.ty+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0))*.028,0,1)}step()}ba+=dt;if(ba>=.5){ba-=.5;beat()}}
+ V.sx=V.x+(V.shake?V.vx*pa:0);V.sy=V.y+(V.shake?V.vy*pa:0); // 화면 주사율이 높아도 매끄럽게
+ Sound.slosh(V.shake&&!V.dance&&!paused?Math.min(1,Math.hypot(V.vx,V.vy)/4):0);Sound.stream(V.pour&&!paused?V.land:0,V.fill);
+ const e=(a,b,r)=>a+(b-a)*Math.min(1,dt*r);V.show=e(V.show,V.goal,3.2);V.gx=e(V.gx,0,2.6);V.mood=e(V.mood,V.moodTo,6);V.trustV=e(V.trustV,V.trust,5);V.frost=e(V.frost,(V.shake||V.pour)&&!V.dance?V.trust/100:0,V.shake?5:1.5);
+ V.lean=e(V.lean,V.shake?(V.x-.5)*(V.dance?2.4:1.2):0,V.dance?12:4);V.lx=e(V.lx,V.shake?(V.x-.5)*2:V.pour?.8:Math.sin(V.t*.4)*.3,8);V.ly=e(V.ly,V.shake?1-V.y*.8:V.pour?.9:0,8);if(V.train>0)V.train=Math.max(0,V.train-dt/6);
+ V.lampV=e(V.lampV,V.lamp,1.8);if(!V.shake&&!V.pour)V.px=e(V.px,V.mx+Math.sin(V.t*.35)*(noMouse?.7:.1),1.8);V.focus=e(V.focus,V.shake||V.pour?1:0,2.2);/* 손으로 움직이는 동안 배경은 멈춥니다. */V.title=!$('#title').hidden;stat();V.own.silver=P.items.includes('silver');Art.draw(V);requestAnimationFrame(frame)}
 // 테이블 아래 왼쪽 칸
 let sk='';function stat(){const g=V.goal?V.guest:null,b=g?P.bond[g]||0:0,off=Math.floor(V.wary/20),key=[g,b,off].join();if(key==sk)return;sk=key;$('#stat').classList.toggle('none',!g||!BOND[g]);$('#gname').textContent=g?GUESTS[g].n:'';$('#grel').textContent=g&&BOND[g]?REL[rel(g)]:'';$('#aff').style.width=b+'%';[...$('#lamps').children].forEach((x,i)=>x.classList.toggle('x',i>=5-off))}
-const cv=$('#scene');const aim=e=>{const[a,b]=Art.toShaker(e.clientX,e.clientY,V.dance);V.tx=cl(a,0,1);V.ty=cl(b,0,1)};
-cv.addEventListener('pointerdown',e=>{Sound.start();if(V.shake){held=true;V.hint=false;try{cv.setPointerCapture(e.pointerId)}catch{}aim(e)}else if(V.pick){const i=Art.hitBottle(e.clientX,e.clientY);if(i>=0)$('#opts').children[i].click()}else advance()});
-cv.addEventListener('pointermove',e=>{if(held&&V.shake)aim(e);if(V.pick){V.hov=Art.hitBottle(e.clientX,e.clientY)}cv.style.cursor=V.shake?'grab':V.pick&&V.hov>=0?'pointer':'default'});['pointerup','pointercancel'].forEach(k=>cv.addEventListener(k,()=>held=false));
+const cv=$('#scene');
+// 누른 자리에서 그대로 끌립니다. 끝에 닿은 뒤에도 손을 되돌리면 곧바로 따라 돌아옵니다.
+let grab=[0,0];const at=e=>V.pour?(([x,y])=>[(x+y*.55)/210,0])(Art.toWorld(e.clientX,e.clientY)):Art.toShaker(e.clientX,e.clientY,V.dance);
+const take=e=>{const[a,b]=at(e);grab=V.pour?[V.tiltTo-a,0]:[V.tx-a,V.ty-b]};
+const aim=e=>{const[a,b]=at(e);if(V.pour){V.tiltTo=cl(a+grab[0],0,1);grab[0]=V.tiltTo-a}else{V.tx=cl(a+grab[0],0,1);V.ty=cl(b+grab[1],0,1);grab=[V.tx-a,V.ty-b]}};
+cv.addEventListener('pointerdown',e=>{Sound.start();if(V.shake||V.pour){held=true;V.hint=false;try{cv.setPointerCapture(e.pointerId)}catch{}take(e)}else if(V.pick){const i=Art.hitBottle(e.clientX,e.clientY);if(i>=0)$('#opts').children[i].click()}else advance()});
+cv.addEventListener('pointermove',e=>{if(held&&(V.shake||V.pour))aim(e);if(V.pick){V.hov=Art.hitBottle(e.clientX,e.clientY)}cv.style.cursor=V.shake||V.pour?held?'grabbing':'grab':V.pick&&V.hov>=0?'pointer':'default'});['pointerup','pointercancel'].forEach(k=>cv.addEventListener(k,()=>held=false));
 addEventListener('keydown',e=>{Sound.start();if(e.key=='Escape'){if(!$('#page').hidden)closePage&&closePage();else if(!$('#corner').hidden)settings();return}
- if(e.key.startsWith('Arrow')&&V.shake){keys.add(e.key);V.hint=false;e.preventDefault()}
- if((e.key==' '||e.key=='Enter')&&!V.shake&&document.activeElement.tagName!='BUTTON'){e.preventDefault();advance()}});
+ if(e.key.startsWith('Arrow')&&(V.shake||V.pour)){keys.add(e.key);V.hint=false;e.preventDefault()}
+ if((e.key==' '||e.key=='Enter')&&!V.shake&&!V.pour&&document.activeElement.tagName!='BUTTON'){e.preventDefault();advance()}});
 addEventListener('keyup',e=>keys.delete(e.key));addEventListener('blur',()=>{keys.clear();held=false});
 
 /* ── 글 ── */
@@ -82,7 +109,7 @@ const btn=(t,f)=>{const b=mk('button',t);b.onclick=()=>{Sound.start();Sound.tap(
 function note(pick){return page((s,close)=>{const h=(t,items,cls)=>{if(!items.length)return;s.append(mk('h3',t));const u=mk('ul');items.forEach(i=>u.append(mk('li',i,cls)));s.append(u)};
  if(pick){s.append(mk('h3',`“${pick}”`),mk('h3','무엇과 어긋나나'));const d=mk('div','', 'pick');P.facts.forEach(f=>d.append(btn(FACTS[f],()=>close(f))));s.append(d)}
  else{$('#bNote').classList.remove('new');h('들은 것',P.facts.map(f=>FACTS[f]));h('알아낸 것',P.clues.map(c=>CLUES[c]),'c');h('손님',Object.keys(BOND).filter(g=>P.known.includes(g)||g in P.bond).map(g=>`${GUESTS[g].n}, ${GUESTS[g].job}, ${AGE[g]}세. ${REL[rel(g)]} ${'●'.repeat(rel(g))}${'○'.repeat(3-rel(g))}${P.known.includes(g)?` ${TEMPER[GUESTS[g].t].n}.`:''}`));
-  h('메모',['잔이 차면 마음이 열린다. 금을 넘으면 따라도 된다.','등은 다섯 개. 다 꺼지면 손님은 일어난다.','손을 멈추면 등이 다시 켜진다.'])}
+  h('메모',['셰이커에 서리가 차오르면 마음이 열린다. 반을 넘으면 따라도 된다.','잔에는 금까지만 따른다. 술마다 금이 다르다.','등은 다섯 개. 다 꺼지면 손님은 일어난다.','손을 멈추면 등이 다시 켜진다.'])}
  const f=mk('footer');f.append(btn(pick?'그만둔다':'덮는다',()=>close(null)));s.append(f)})}
 function settings(){return page((s,close)=>{const l=mk('label'),r=mk('input');r.type='range';r.min=0;r.max=1;r.step=.05;r.value=meta.vol;r.oninput=()=>{meta.vol=+r.value;Sound.set(meta.vol);saveMeta()};l.append(mk('span','소리'),r);
  const q=btn('',()=>{meta.fast=!meta.fast;saveMeta();lab()}),lab=()=>q.textContent=meta.fast?'글자를 한 번에 띄움':'글자를 천천히 띄움';lab();s.append(l,q);
@@ -97,8 +124,8 @@ const rel=g=>REL_AT.filter(a=>(P.bond[g]||0)>=a).length-1;G.rel=rel;
 async function bump(g,n){const a=rel(g);P.bond[g]=cl((P.bond[g]||0)+n);const b=rel(g);if(b>a){Sound.found();$('#bNote').classList.add('new');await say(`${GUESTS[g].n}. 이제 ${REL[b]}${b==1?'이다.':'다.'}`)}}
 
 /* ── 한 손님 ── */
-async function enter(id){Object.assign(V,{guest:id,show:0,goal:1,gx:-50,trust:0,trustV:0,wary:0,mood:0,moodTo:0,bar:true});await wait(900)}
-async function leave(){V.goal=0;V.shake=V.dance=false;V.scene=null;await wait(700);V.guest=null;V.bar=false;V.wary=0;V.trust=0;line('')}
+async function enter(id){Object.assign(V,{guest:id,show:0,goal:1,gx:-50,trust:0,trustV:0,wary:0,mood:0,moodTo:0,bar:true,fill:0,over:0,spilt:false});await wait(900)}
+async function leave(){V.goal=0;V.shake=V.dance=false;V.scene=null;await wait(700);V.guest=null;V.bar=false;V.wary=0;V.trust=0;V.fill=V.over=0;line('')}
 async function serve(v,hard,type){const G0=GUESTS[v.g],name=v.name||G0.n;
  await say(v.order.slice(0,-1),name);line(v.order.at(-1),name);
  V.pick=true;const b=await choose(Object.entries(BASES).map(([k,x])=>({t:x.n,d:x.d,v:k}))),right=v.base=='any'||b==v.base;
@@ -106,22 +133,29 @@ async function serve(v,hard,type){const G0=GUESTS[v.g],name=v.name||G0.n;
  line(right?'고개를 끄덕인다.':'병을 한 번 더 본다.');
  const how=await play({t:type||G0.t,name,hard,ask:v.ask,done:'따른다',first:meta.taught?'':'셰이커를 잡고 흔든다.'});meta.taught=true;saveMeta();
  if(how=='left'){line('손님이 일어선다.');V.moodTo=-1;Sound.no();await wait(1100);await leave();return{how,tip:0}}
- Sound.pour();line(how=='full'?'잔이 가득 찼다.':'잔을 채운다.');await wait(1000);V.wary=0;
- const tip=(how=='full'?12000:6000)+(right?3000:0);P.money+=tip;if(how=='full'&&!P.known.includes(v.g)&&TEMPER[G0.t])P.known.push(v.g);$('#cash').textContent=won(P.money);V.moodTo=how=='full'?.6:.2;return{how,tip}}
+ const got=await pour(b,hard);V.wary=0;
+ line({good:'금에 딱 맞았다.',ok:'얼추 맞았다.',short:'조금 모자라다.',much:'조금 많다.',spill:'잔이 넘쳤다.'}[got]);await wait(1000);
+ const tip=Math.max(1000,(how=='full'?10000:5000)+(right?3000:0)+{good:4000,ok:1000,short:-2000,much:-2000,spill:-4000}[got]);P.money+=tip;if(how=='full'&&!P.known.includes(v.g)&&TEMPER[G0.t])P.known.push(v.g);$('#cash').textContent=won(P.money);V.moodTo=got=='spill'?-.6:got=='good'?1:how=='full'?.6:.2;return{how,tip,got}}
+// 잔에 따르기. 결과: good 딱 맞음, ok 비슷함, short 모자람, much 많음, spill 넘침
+async function pour(b,hard){Object.assign(V,{pour:true,tilt:0,tiltv:0,tiltTo:0,flow:0,land:0,fill:0,left:FULL,over:0,spilt:false,drink:b,mark:POUR[b],tol:.06-hard*.005,hint:!meta.poured});drops=[];held=false;
+ line(meta.poured?'금까지 따른다.':'누른 채 오른쪽으로 기울인다. 금까지만 따른다.');
+ await new Promise(r=>choose([{t:'건넨다',off:true,ref:x=>V.giveBtn=x,keep(){r()}}]));meta.poured=true;saveMeta();
+ V.pour=V.hint=false;V.giveBtn=null;held=false;V.flow=V.land=0;$('#opts').replaceChildren();
+ const d=V.fill-V.mark,a=Math.abs(d);return V.spilt?'spill':a<=V.tol?(Sound.found(),'good'):a<=V.tol*2.3?'ok':d<0?'short':'much'}
 // 마우스로 직접 움직이는 부분. 술, 춤, 성인 장면이 모두 이것을 씁니다. 결과: full(끝까지), part(중간에 마침), left(상대가 멈춤)
 async function play({t,name,hard=0,ask,done,first,lines}){
- Object.assign(V,{shake:true,x:.5,y:0,tx:.5,ty:0,vx:0,vy:0,lag:.5,lagv:0,lagy:0,lagyv:0,hint:!!first});if(first)line(first);
+ Object.assign(V,{shake:true,x:.5,y:0,tx:.5,ty:0,vx:0,vy:0,ang:0,angv:0,lag:.5,lagv:0,lagy:0,lagyv:0,hint:!!first});if(first)line(first);
  let asks=!ask?0:P.items.includes('ear')?2:1;
- const how=await new Promise(res=>{K={t,name,hard,lines,hand:[],ball:[],lv:0,since:0,still:0,run:0,moved:false,time:0,said:0,dir:0,peak:0,end(r){if(K.over)return;K.over=true;res(r)}};G.K=K;
+ const how=await new Promise(res=>{K={t,name,hard,lines,hand:[],ball:[],lv:0,since:0,still:0,run:0,moved:false,time:0,said:0,dir:0,peak:0,diry:0,peaky:0,hit:-1,end(r){if(K.over)return;K.over=true;res(r)}};G.K=K;
   choose([...(ask?[{t:'묻는다',keep(b){if(!asks)return;asks--;K.said=K.time+1.5;line(ask,name);V.trust=cl(V.trust+2);if(!asks)b.disabled=true}}]:[]),{t:done,off:true,ref:b=>K.pourBtn=b,keep(){K.end('part')}}])});
  K=null;V.shake=false;held=false;$('#opts').replaceChildren();return how}
 async function visit(v,hard){await enter(v.g);const n=GUESTS[v.g].n;if(rel(v.g))await say(BOND[v.g].greet[rel(v.g)-1],n);
- const{how}=await serve(v,hard);if(how=='left'){await bump(v.g,-10);return}
+ const{how,got}=await serve(v,hard);if(how=='left'){await bump(v.g,-10);return}
  await say(v.talk,n);learn('facts',v.fact);if(how=='full')await say(v.full,n);
  for(;;){line(v.say,n);const c=await choose([{t:'넘어간다',v:0},{t:'짚는다',v:1}]);let ok=false;
   if(c){const f=await note(v.say);if(!f)continue;ok=v.lie===f;V.moodTo=ok?.1:-1;if(!ok)Sound.no();await say(ok?v.hit:v.miss,n)}
   else{ok=!v.lie;V.moodTo=ok?.8:0;await say(v.pass,n)}
-  if(ok){learn('clues',v.clue);await say(CLUES[v.clue])}await bump(v.g,(how=='full'?30:15)+(ok?10:0));break}
+  if(ok){learn('clues',v.clue);await say(CLUES[v.clue])}await bump(v.g,(how=='full'?30:15)+(ok?10:0)+(got=='good'?5:got=='spill'?-5:0));break}
  await leave()}
 
 /* ── 문 닫은 뒤 ── */
