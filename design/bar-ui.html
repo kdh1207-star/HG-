@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>바 UI 초안</title>
+<!-- 1280x720 기준. 주소 뒤에 #order, #shake, #after, #plate(빈 배경), #guide(치수)를 붙이면 화면이 바뀝니다. -->
+<style>
+@font-face{font-family:M;src:url(../font/GowunBatang.woff)}
+*{box-sizing:border-box;margin:0;padding:0}body{width:1280px;height:720px;overflow:hidden;background:#0b1a17;color:#eadfbe;font:18px/1.5 M,serif;word-break:keep-all}
+svg,#scene{position:absolute;left:0;top:0;width:1280px;height:720px}
+#ui{position:absolute;left:0;top:552px;width:1280px;height:168px;display:grid;grid-template-columns:300px 576px 208px;gap:56px;padding:22px 40px 10px 42px}
+h2{font-size:27px;font-weight:400;line-height:1.2}h2 small{font-size:16px;color:#c9a65a;margin-left:10px}
+.r{display:grid;grid-template-columns:56px 1fr;align-items:center;font-size:16px;margin-top:9px;color:#b9b797}
+.bar{height:12px;background:#07110f;position:relative}.bar i{position:absolute;inset:0 auto 0 0;background:#cf4129}.bar b{position:absolute;top:-3px;width:2px;height:18px;background:#eadfbe}
+.lamps{display:flex;gap:12px}.lamps i{width:15px;height:17px;border-radius:50%;background:#f4e7b8}.lamps i.x{background:#2c4038}
+#say p{font-size:23px;min-height:70px;line-height:1.5}#ch{display:flex;gap:30px;margin-top:2px}#ch span{border-bottom:1px solid #a9ab8f;padding:4px 0;font-size:19px}#ch .o{opacity:.45}
+#me{text-align:right}#me strong{font-weight:400;font-size:25px;display:block}#me div{margin-top:16px;display:flex;gap:24px;justify-content:flex-end}
+#guide{display:none}body.guide #guide{display:block}body.guide #ui{opacity:.3}body.plate #ui,body.plate .prop,body.plate #scene{display:none}
+</style></head><body>
+<svg viewBox="0 0 1280 720" id="back"></svg><canvas id="scene"></canvas><svg viewBox="0 0 1280 720" id="front"></svg>
+<div id="ui"><section id="g"></section><section id="say"><p></p><div id="ch"></div></section><section id="me"></section></div>
+<svg viewBox="0 0 1280 720" id="guide"></svg>
+<script src="../src/data.js"></script><script src="../src/bond.js"></script>
+<script>
+const ST={order:{who:'미란',rel:'손님',aff:0,w:0,say:'그리고 저, 뻔한 거 진짜 못 참아요.',ch:[],hint:1,mood:.1},
+ shake:{who:'미란',rel:'단골',aff:42,w:1,say:'어, 방금 거 좋다.',ch:['묻는다','따른다'],mood:.6,sh:1,fill:.62},
+ after:{who:'미란',rel:'가까운 사이',aff:66,w:0,say:'…지금 좀 떨리는데. 방송이면 사고예요.',ch:['여기까지'],mood:.9,after:1,fill:.4}};
+const name=location.hash.slice(1)||'order',s=ST[name]||ST.order;document.body.className=name;
+const wood=s.after?'#4a2f20':'#6d452c',light=s.after?.10:.2;
+const chair=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})" fill="#0f2a25"><ellipse cx="0" cy="0" rx="78" ry="13"/><rect x="-5" y="0" width="10" height="96"/><path d="M-120-34h10v130h-10zM110-34h10v130h-10zM-120 22h44v8h-44zM76 22h44v8h-44zM-82 30h7v66h-7zM75 30h7v66h-7z"/></g>`;
+// 손님 뒤로 보이는 홀: 왼쪽 비 오는 창과 역, 오른쪽 출입문
+back.innerHTML=`<rect width="1280" height="720" fill="${s.after?'#12342d':'#1b4a3f'}"/>
+<path d="M0 352H1280V440H0z" fill="#12322b"/><path d="M0 346H1280v6H0z" fill="#0d2621"/>
+<g><rect x="70" y="70" width="380" height="226" fill="#0f2b2a"/><path d="M70 214H450V296H70z" fill="#17393a"/><path d="M70 236H450v5H70zM70 256H450v5H70z" fill="#0c2220"/>
+<path d="M250 160H430V214H250z" fill="#0a1d1c"/><path d="M238 152H442V161H238z" fill="#0a1d1c"/><g fill="#d9b765"><rect x="268" y="176" width="26" height="20"/><rect x="306" y="176" width="26" height="20"/><rect x="384" y="176" width="26" height="20"/></g>
+<g stroke="#eadfbe" stroke-opacity=".25" stroke-width="1.5">${Array.from({length:44},(_,i)=>{const x=78+(i*83)%362,y=76+(i*57)%190;return`<path d="M${x} ${y}l-4 20"/>`}).join('')}</g>
+<path d="M70 70H450V296H70zM260 70V296" fill="none" stroke="#0d2621" stroke-width="11"/></g>
+<g><rect x="960" y="92" width="170" height="260" fill="#0d2621"/><rect x="976" y="108" width="138" height="244" fill="#24584b"/><rect x="994" y="126" width="102" height="118" fill="#0f2b2a"/><circle cx="990" cy="262" r="6" fill="#c9a65a"/><rect x="1016" y="160" width="58" height="26" fill="#cf4129"/></g>
+${chair(150,372,.75)}${chair(1190,372,.75)}
+<g>${[330,640,950].map((x,i)=>`<path d="M${x-1} 0h3v${i==1?26:56}h-3z" fill="#0b1a17"/><path d="M${x-34} ${i==1?50:80}q34-46 68 0z" fill="#0b1a17"/><ellipse cx="${x}" cy="${i==1?52:82}" rx="17" ry="8" fill="#f4e7b8"/>`).join('')}</g>
+<path d="M606 52H674L930 440H350z" fill="#f4e7b8" fill-opacity="${light}"/>`;
+const bottle=(x,y,c,h,n,on)=>`<g transform="translate(${x} ${y})">${on?'<ellipse cx="0" cy="2" rx="38" ry="9" fill="#f4e7b8" fill-opacity=".35"/>':''}<path d="M-23 0V${-h}Q-23 ${-h-16}-9 ${-h-24}V${-h-54}H9V${-h-24}Q23 ${-h-16} 23 ${-h}V0Z" fill="${c}"/><rect x="-11" y="${-h-62}" width="22" height="12" fill="#0b1a17"/><rect x="-23" y="${-h*.72}" width="46" height="36" fill="#eadfbe"/><text x="0" y="${-h*.72+24}" text-anchor="middle" font-size="15" fill="#1a2723">${n}</text></g>`;
+const f=s.fill||0,gx=868,gy=512;
+// 바 테이블: 먼 쪽 끝 430, 가까운 끝 530, 그 아래가 스탯 자리
+front.innerHTML=`<path d="M0 430H1280V530H0z" fill="${wood}"/><path d="M0 430H1280v5H0z" fill="#a87447" fill-opacity="${s.after?.4:1}"/>
+<g stroke="#000" stroke-opacity=".16" stroke-width="2">${[448,470,498].map(y=>`<path d="M0 ${y}H1280"/>`).join('')}</g>
+<ellipse cx="640" cy="486" rx="330" ry="40" fill="#f4e7b8" fill-opacity="${light*.6}"/>
+<path d="M0 530H1280V548H0z" fill="#3a2316"/><path d="M0 548H1280V720H0z" fill="#170f0b"/><path d="M0 548H1280v10H0z" fill="#000" fill-opacity=".45"/>
+<g fill="none" stroke="#2c1c13" stroke-width="3"><rect x="22" y="566" width="336" height="142"/><rect x="376" y="566" width="616" height="142"/><rect x="1010" y="566" width="248" height="142"/></g>
+<g class="prop">${s.after?'':bottle(70,516,'#7fa79a',66,'진',0)+bottle(134,522,'#a34a34',58,'럼',0)+bottle(198,516,'#c9954a',70,'위스키',0)+bottle(262,522,'#4d6b43',56,'약초',0)}
+<ellipse cx="${gx}" cy="${gy+2}" rx="36" ry="8" fill="#000" fill-opacity=".3"/>${f?`<path d="M${gx-23+(-7*f)} ${gy-4-78*f}H${gx+23+7*f}L${gx+23} ${gy-4}H${gx-23}z" fill="#cf4129"/>`:''}<path d="M${gx-32} ${gy-92}L${gx-25} ${gy}H${gx+25}L${gx+32} ${gy-92}" fill="#fff" fill-opacity=".07" stroke="#eadfbe" stroke-width="3"/>
+${s.after?'':`<g transform="translate(${s.sh?665:752} ${s.sh?462:462}) rotate(${s.sh?14:0}) scale(${s.sh?.95:.82})"><path d="M-29-34L-23 56Q0 64 23 56L29-34Z" fill="#b5b9a7"/><path d="M-29-38L-21-78Q0-90 21-78L29-38Z" fill="#d2d5c4"/><rect x="-13" y="-104" width="26" height="20" fill="#d2d5c4"/><path d="M8-34V60Q18 59 23 56L29-34Z" fill="#0b1a17" fill-opacity=".3"/></g>`}</g>`;
+g.innerHTML=`<h2>${s.who}<small>${s.rel}</small></h2><div class="r"><span>호감</span><div class="bar"><i style="width:${s.aff}%"></i><b style="left:30%"></b><b style="left:55%"></b><b style="left:80%"></b></div></div><div class="r"><span>기분</span><div class="lamps">${[0,1,2,3,4].map(i=>`<i class="${i>=5-s.w?'x':''}"></i>`).join('')}</div></div>`;
+document.querySelector('#say p').textContent=s.say;ch.innerHTML=s.hint?'<span style="border:0;color:#a9ab8f">왼쪽 술병을 고른다</span>':s.ch.map((c,i)=>`<span class="${i&&0?'o':''}">${c}</span>`).join('');
+me.innerHTML=`<strong>첫째 밤</strong>${s.after?'15,000원':'0원'}<div><span>수첩</span><span>설정</span></div>`;
+const box=(x,y,w,h,c,t)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="9 6"/><g><rect x="${x+6}" y="${y+6}" width="${t.length*13.5+14}" height="27" fill="#0b1a17"/><text x="${x+13}" y="${y+26}" font-size="17" fill="${c}">${t}</text></g>`;
+guide.innerHTML=box(4,4,1272,424,'#8fd3c0','홀 배경 (위 60%)')+box(440,76,400,352,'#ffd27a','손님 상반신')+box(4,432,1272,96,'#ff9d7a','바 테이블 윗면 (60~74%)')+box(4,552,1272,164,'#cfc6ff','테이블 아래 (76% 아래)');
+</script><script>
+fetchArt=()=>{const t=document.createElement('script');t.src='../src/art.js';t.onload=()=>{const c=document.getElementById('scene').getContext('2d'),k=document.getElementById('scene').height/720;c.setTransform(k*.9,0,0,k*.9,64*k,-22*k);Art.guest({guest:'miran',show:1,mood:s.mood,wary:s.w*20,trust:s.aff,gx:0,lean:s.after?.7:0,lx:0,ly:.2,dance:false},1)};document.body.append(t)};fetchArt()</script></body></html>

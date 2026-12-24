@@ -86,4 +86,4 @@ function draw(s){const t=s.t;g.setTransform(k,0,0,k,0,0);const cx=W/2;
  if(s.fade>0){g.fillStyle=`rgba(11,26,23,${s.fade})`;R(0,0,W,H)}}
 // 화면 좌표를 셰이커 좌표(0~1)로
 function toShaker(px,py,big){const x=px/innerWidth*W,y=py/innerHeight*H;return big?[(x-W/2)/(2*reach())+.5,(430-y)/250]:[(x-W/2)/(2*reach())+.5,(478-y)/110]}
-return{draw,toShaker}})();
+return{draw,toShaker,guest}})();
