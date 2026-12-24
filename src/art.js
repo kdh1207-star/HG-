@@ -74,18 +74,41 @@ function scene(s,t){const D=SCENES[s.scene],cx=W/2;g.fillStyle='#120f12';R(0,0,W
  if(im)g.drawImage(im,fx,fy,b,b);else{g.translate(fx+b/2,fy+b*.56);g.scale(b/215,b/215);if(BACK[s.scene])BACK[s.scene]();faceOf(s.scene,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[s.scene]()}g.restore();
  g.strokeStyle=C.cream;g.lineWidth=2;g.strokeRect(fx,fy,b,b);
  glass(s);if(s.wary>0){g.fillStyle=`rgba(30,50,90,${s.wary/260})`;R(0,0,W,548)}if(s.hint)arrows(cx,300)}
+/* 홀의 깊이. fx 0: 원본, 1: 어둡게만, 2: 깊이 연출
+   멀수록 어둡고 흐리고 푸르게, 시선이 움직이면 도시 > 벽 > 바닥 순으로 많이 밀립니다. */
+const D={fx:2};
+const BX=(x,o=0)=>640+(x-1000)*.66+o,BY=y=>y*.565-8; // 배경 그림(2000x1125)을 화면 좌표로. 바닥이 테이블 너머로 보이게 세로를 조금 눌렀습니다.
+let far=null;function farHall(im){if(far)return far;const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');if('filter'in x)x.filter='blur(1.6px) saturate(.92) brightness(.92)';x.drawImage(im,0,0);if('filter'in x)x.filter='none';
+ // 방 구석과 천장으로 갈수록 어둡게, 가운데 등불 아래는 남깁니다.
+ x.globalCompositeOperation='source-atop';let q=x.createRadialGradient(1000,330,150,1000,400,1080);q.addColorStop(0,'rgba(8,14,24,0)');q.addColorStop(.45,'rgba(8,14,24,.26)');q.addColorStop(1,'rgba(4,7,14,.72)');x.fillStyle=q;x.fillRect(0,0,2000,1125);
+ q=x.createLinearGradient(0,0,0,230);q.addColorStop(0,'rgba(3,6,12,.5)');q.addColorStop(1,'rgba(3,6,12,0)');x.fillStyle=q;x.fillRect(0,0,2000,230);
+ q=x.createLinearGradient(0,640,0,790);q.addColorStop(0,'rgba(3,6,10,0)');q.addColorStop(1,'rgba(3,6,10,.45)');x.fillStyle=q;x.fillRect(0,640,2000,485);return far=c}
+const motes=Array.from({length:26},(_,i)=>[(i*.618)%1,(i*.414)%1,.3+(i%4)*.22]);
+function back(s,t,city,hall){const f=D.fx,p=f>1?s.px:0,wall=-p*10,sky=-p*26,L=BX(110,wall),T=BY(108),w=BX(706,wall)-L,h=BY(462)-T;
+ g.save();g.beginPath();g.rect(L,T,w,h);g.clip();g.fillStyle='#0a1218';R(L,T,w,h);if(city)g.drawImage(city,L-34+sky-wall+Math.sin(t*.12)*3,T-24,w+68,(w+68)*.5625);
+ if(s.train>0){const x=L+w+20-(1-s.train)*1150+(sky-wall)*.6,y=T+h*.66;g.fillStyle='#05090a';R(x,y,660,28);g.fillStyle='#ffd98c';for(let i=0;i<20;i++)R(x+10+i*32,y+7,21,10);g.fillStyle='#ffd98c22';R(x,y+28,660,26)}
+ g.strokeStyle='#cfe0e055';g.lineWidth=1.2;g.beginPath();drops.forEach(([a,b,v])=>{const y=T-20+((b+t*v*1.5)%1)*(h+30),x=L+a*w;g.moveTo(x,y);g.lineTo(x-4,y+17)});g.stroke();
+ if(f>1){const q=g.createLinearGradient(L,T,L+w,T+h);q.addColorStop(0,'#a9c8d014');q.addColorStop(.5,'#a9c8d000');q.addColorStop(1,'#0008');g.fillStyle=q;R(L,T,w,h)}g.restore();
+ if(!hall)return;const im=f>1?farHall(hall):hall,sx=im.naturalWidth/2000||im.width/2000,sy=sx,X=BX(0,wall),w2=2000*.66;
+ g.drawImage(im,0,0,2000*sx,706*sy,X,BY(0),w2,BY(706)-BY(0)+.5);
+ for(let y=706;y<790;y+=12){const o=wall*(1+(y-706)/60*(f>1?.9:0));g.drawImage(im,0,y*sy,2000*sx,13*sy,BX(0,o),BY(y),w2,13*.565)} // 바닥은 가까울수록 더 밀립니다.
+ if(f==1){g.fillStyle='rgba(5,8,14,.45)';R(0,0,W,432)}
+ if(f>1){ // 등불 아래의 공기와 먼지
+  g.save();g.globalCompositeOperation='screen';const c=640+wall,on=s.lampV;
+  [[517,122,.75],[1000,78,1],[1484,122,.75]].forEach(([lx,ly,a],i)=>{const x=BX(lx,wall),y=BY(ly),z=a*(i==1?1:.25+.75*on);[[92,.5],[26,1]].forEach(([d,v])=>{const q=g.createRadialGradient(x,y,1,x,y,d);q.addColorStop(0,`rgba(255,222,150,${v*z})`);q.addColorStop(1,'rgba(255,190,100,0)');g.fillStyle=q;R(x-d,y-d,d*2,d*2)})});
+  motes.forEach(([a,b,v],i)=>{const y=70+((b-t*.012*v+9)%1)*340,x=c+(a-.5)*(60+(y-46)*.95)+Math.sin(t*.4+i)*7;g.fillStyle=`rgba(255,226,170,${.12+.2*v*Math.abs(Math.sin(t*.5+i))})`;el(x,y,1+v,1+v)});g.restore()}}
 function draw(s){const t=calm?0:s.t,L=s.lampV,cx=W/2,city=ready(SRC.city),hall=ready(SRC.hall),bar=ready(SRC.bar);
  g.setTransform(1,0,0,1,0,0);g.fillStyle='#0c0806';g.fillRect(0,0,cv.width,cv.height);const d=size.d;g.setTransform(k*d,0,0,k*d,ox*d,oy*d);g.save();g.beginPath();g.rect(0,0,W,H);g.clip();
  if(s.scene)scene(s,s.t);else{
- // 창밖: 도시, 지나가는 막차, 비
- g.save();g.beginPath();g.rect(72,72,378,224);g.clip();if(city)g.drawImage(city,38-s.lean*9+Math.sin(t*.12)*5,56,452,254);
- if(s.train>0){const x=470-(1-s.train)*1150;g.fillStyle='#05090a';R(x,222,660,30);g.fillStyle='#ffd98c';for(let i=0;i<20;i++)R(x+10+i*32,229,21,11);g.fillStyle='#ffd98c22';R(x,252,660,26)}
- g.strokeStyle='#cfe0e055';g.lineWidth=1.2;g.beginPath();drops.forEach(([a,b,v])=>{const y=66+((b+t*v*1.5)%1)*250-12,x=74+a*376;g.moveTo(x,y);g.lineTo(x-4,y+17)});g.stroke();g.restore();
- if(hall)g.drawImage(hall,0,0,W,H);
+ back(s,t,city,hall);
  // 손님이 예민해지면 푸르게 식고, 간판을 끄면 어두워집니다.
  if(s.wary>0){g.fillStyle=`rgba(10,26,58,${s.wary/230})`;R(0,0,W,430)}if(L<.99){g.fillStyle=`rgba(5,8,14,${(1-L)*.8})`;R(0,0,W,430)}
+ if(D.fx>1&&s.show>.01){const x=cx+s.gx+(s.dance?(s.x-.5)*reach():s.lean*14)-s.px*10,q=g.createRadialGradient(x,300,40,x,300,250);q.addColorStop(0,`rgba(3,8,12,${.5*s.show})`);q.addColorStop(1,'rgba(3,8,12,0)');g.fillStyle=q;R(0,40,W,392)}
  g.save();g.beginPath();g.rect(0,0,W,440);g.clip();g.translate(64,-22);g.scale(.9,.9);guest(s,s.t);g.restore()}
  if(bar){if(s.scene)g.drawImage(bar,0,1151,2688,361,0,548,W,172);else g.drawImage(bar,0,0,W,H)}
+ if(D.fx>1&&!s.scene){ // 테이블: 먼 끝은 어둡게, 손님 그림자, 양옆은 어둡게
+  let q=g.createLinearGradient(0,430,0,470);q.addColorStop(0,'rgba(4,3,4,.6)');q.addColorStop(1,'rgba(4,3,4,0)');g.fillStyle=q;R(0,430,W,40);if(s.show>.01){g.fillStyle=`rgba(10,5,3,${.38*s.show})`;g.save();g.beginPath();g.rect(0,431,W,40);g.clip();el(cx+s.lean*14,431,160,20);g.restore()}
+  q=g.createRadialGradient(cx,480,260,cx,480,720);q.addColorStop(0,'rgba(5,3,3,0)');q.addColorStop(1,'rgba(5,3,3,.6)');g.fillStyle=q;R(0,430,W,118)}
  if(!s.scene){if(!s.title){bottles(s,t);if(s.bar)glass(s);if(!s.dance)shaker(s)}
   if(L<.99){g.fillStyle=`rgba(5,8,14,${(1-L)*.45})`;R(0,430,W,118)}
   const w=(.1+.16*(1-L))*(1-s.wary/140)*(1+(calm?0:Math.sin(s.t*9)*.02+Math.sin(s.t*2.3)*.03)),q=g.createRadialGradient(cx,250,20,cx,250,400);q.addColorStop(0,`rgba(255,190,110,${w})`);q.addColorStop(1,'rgba(255,190,110,0)');g.globalCompositeOperation='screen';g.fillStyle=q;R(0,0,W,548);g.globalCompositeOperation='source-over';
@@ -93,4 +116,4 @@ function draw(s){const t=calm?0:s.t,L=s.lampV,cx=W/2,city=ready(SRC.city),hall=r
  g.restore()}
 // 화면 좌표를 셰이커 좌표(0~1)로
 function toShaker(px,py,big){const x=(px-ox)/k,y=(py-oy)/k;return[(x-W/2)/(2*reach())+.5,big?(410-y)/250:(462-y)/110]}
-return{draw,toShaker,guest,hitBottle}})();
+return{D,draw,toShaker,guest,hitBottle}})();
