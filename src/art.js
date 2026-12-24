@@ -102,12 +102,12 @@ function glass(s){const y=514,x=Math.min(868,VR-50)+(s.scene?0:near(y)),f=s.trus
 // 그림 한 장에 네 병이 같은 간격으로 들어 있습니다. 순서는 BASES와 같습니다: 진, 럼, 위스키, 약초술
 const BOT={w:251,h:665,k:.226,n:4};
 const botX=i=>VL>200?VL+32+i*47:70+i*63,botZ=()=>VL>200?.76:1;
-function bottles(s,t){const im=ready(SRC.bottles);if(!im)return;const w=BOT.w*BOT.k,h=BOT.h*BOT.k;for(let i=0;i<BOT.n;i++){const y=i%2?524:516,x=botX(i)+near(y),z=botZ(),on=s.pick&&s.hov==i,sx=i*BOT.w;g.save();g.translate(x,y);g.scale(z,z);
+function bottles(s,t){const im=ready(SRC.bottles);if(!im)return;const w=BOT.w*BOT.k,h=BOT.h*BOT.k,iw=im.naturalWidth/BOT.n,ih=im.naturalHeight;g.imageSmoothingQuality='high';for(let i=0;i<BOT.n;i++){const y=i%2?524:516,x=botX(i)+near(y),z=botZ(),on=s.pick&&s.hov==i,sx=i*iw;g.save();g.translate(x,y);g.scale(z,z);
   g.fillStyle='#0006';el(4,1,29,6.5);
   if(s.pick){const q=g.createRadialGradient(0,0,4,0,0,46);q.addColorStop(0,`rgba(255,214,140,${on?.75:.3+.12*Math.sin(t*3)})`);q.addColorStop(1,'rgba(255,214,140,0)');g.save();g.scale(1,.3);g.fillStyle=q;R(-46,-46,92,92);g.restore()}
   // 테이블에 옅게 비친 모습
-  g.save();g.beginPath();g.rect(-40,0,80,14);g.clip();g.globalAlpha=.16;g.scale(1,-1);g.drawImage(im,sx,0,BOT.w,BOT.h,-w/2,-h-1,w,h);g.restore();
-  g.translate(0,on?-7:0);g.drawImage(im,sx,0,BOT.w,BOT.h,-w/2,-h+1,w,h);g.restore()}}
+  g.save();g.beginPath();g.rect(-40,0,80,14);g.clip();g.globalAlpha=.16;g.scale(1,-1);g.drawImage(im,sx,0,iw,ih,-w/2,-h-1,w,h);g.restore();
+  g.translate(0,on?-7:0);g.drawImage(im,sx,0,iw,ih,-w/2,-h+1,w,h);g.restore()}}
 function hitBottle(px,py){const x=(px-ox)/k,y=(py-oy)/k;for(let i=0;i<BOT.n;i++)if(Math.abs(x-botX(i)-near(520))<29*botZ()&&y>370&&y<532)return i;return-1}
 // 성인 장면. SCENES에 넣은 그림을 마우스에 맞춰 움직입니다. 그림이 없으면 임시 도형을 그립니다.
 const ready=src=>{const i=img(src);return i.complete&&i.naturalWidth?i:null};
