@@ -5,6 +5,7 @@
 const Stage=(()=>{
 const packs={},cache=new Map(),W=1280,H=548,cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),RAD=Math.PI/180;
 const img=src=>{let i=cache.get(src);if(!i){i=new Image();i.src=src;cache.set(src,i)}return i},ok=i=>i.complete&&i.naturalWidth;
+const put=(k,c)=>{if(c)cache.set(k,Object.assign(c,{complete:true,naturalWidth:c.width,naturalHeight:c.height}));else cache.delete(k)}; // 고치는 중인 그림
 const blank=()=>({v:1,layers:[]}),fresh=o=>Object.assign({id:'c'+Math.random().toString(36).slice(2,9),name:'조각',imgs:[],x:640,y:274,px:.5,py:.5,w:300,r:0,a:1,mx:0,my:0,rot:0,lag:0,br:0,drive:'y',gx:0,gy:0,fa:0,mix:true,up:null,clip:null,out:false,hide:false,cut:null},o);
 // 손을 따라가는 용수철. 셰이커와 장면이 똑같이 씁니다.
 function follow(V,k){const c=2*Math.sqrt(k)*.82,h=1/120;for(let i=0;i<2;i++){V.vx+=((V.tx-V.x)*k-V.vx*c)*h;V.vy+=((V.ty-V.y)*k-V.vy*c)*h;V.x+=V.vx*h;V.y+=V.vy*h}
@@ -38,4 +39,4 @@ let waiting={};function arrive(id,p){packs[id]=clean(p);waiting[id]&&waiting[id]
 const file=id=>new Promise(r=>{const s=document.createElement('script'),end=()=>{delete waiting[id];s.remove();r()};waiting[id]=end;s.onerror=s.onload=end;s.src=(/\/src\//.test(location.pathname)?'../art/':'art/')+id+'.js';document.head.append(s)});
 async function load(id){if(packs[id])return packs[id];const t=mem[id]||await ask('readonly',s=>s.get(id));if(typeof t=='string')try{packs[id]=clean(JSON.parse(t))}catch{}if(!packs[id])await file(id);const p=packs[id];if(p)await Promise.all(p.layers.flatMap(l=>l.imgs).map(u=>img(u).decode().catch(()=>{})));return p||null}
 const pack2text=(id,p)=>`Stage.arrive(${JSON.stringify(id)},${JSON.stringify(p)});\n`,text2pack=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');return clean(JSON.parse(t.slice(a,b+1)))};
-return{W,H,packs,img,ok,blank,fresh,follow,value,size,moves,one,draw,save,drop,load,arrive,pack2text,text2pack,cl}})();
+return{W,H,packs,img,ok,put,blank,fresh,follow,value,size,moves,one,draw,save,drop,load,arrive,pack2text,text2pack,cl}})();
