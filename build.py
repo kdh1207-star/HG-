@@ -18,6 +18,6 @@ html = re.sub(r"\.\./(assets/[\w/.-]+\.webp)", lambda m: "data:image/webp;base64
 (D / "index.html").write_text(html, "utf-8")
 if (R / "art").exists(): shutil.copytree(R / "art", D / "art", dirs_exist_ok=True)
 with zipfile.ZipFile(D / "makcha.zip", "w", zipfile.ZIP_DEFLATED) as z:
-    z.write(D / "index.html", "index.html")
+    assert html.count("const MAKING=true;") == 1; z.writestr("index.html", html.replace("const MAKING=true;", "const MAKING=false;"))  # 출시본에는 편집기를 숨깁니다.
     for p in (R / "art").glob("**/*") if (R / "art").exists() else []: z.write(p, p.relative_to(R))
 print("dist/index.html", len(html) // 1024, "KB")

@@ -36,16 +36,13 @@ G.beat=beat;
 // 손을 따라가는 셰이커. 초당 60번 부르고, 안에서 두 번 나눠 계산합니다.
 // 빠르게 따라붙되 끝에서 살짝 출렁이게 해서 손맛을 냅니다. 손님이 예민해지면 조금 무거워집니다.
 function step(){
- if(!V.shake)return;const k=(P.items.includes('silver')?3000:2200)-V.wary*8,c=2*Math.sqrt(k)*.82,h=1/120,ox=V.x,oy=V.y,ovx=V.vx,ovy=V.vy;
- for(let i=0;i<2;i++){V.vx+=((V.tx-V.x)*k-V.vx*c)*h;V.vy+=((V.ty-V.y)*k-V.vy*c)*h;V.x+=V.vx*h;V.y+=V.vy*h}
- V.x=cl(V.x,-.02,1.02);V.y=cl(V.y,-.03,1.04);
+ if(!V.shake)return;const k=(P.items.includes('silver')?3000:2200)-V.wary*8;Stage.follow(V,k);
  // 기울기: 움직이는 쪽으로 눕고, 방향을 꺾으면 출렁입니다.
  const to=cl(V.vx*.085+(V.x-.5)*.16,-.62,.62);V.angv+=((to-V.ang)*520-V.angv*24)/60;V.ang=cl(V.ang+V.angv/60,-.8,.8);
- V.lagv+=((V.x-V.lag)*80-V.lagv*7)/60;V.lagyv+=((V.y-V.lagy)*80-V.lagyv*7)/60;V.lag+=V.lagv/60;V.lagy+=V.lagyv/60; // 머리카락처럼 늦게 따라오는 부분
  if(!K)return;K.hand.push(V.tx+V.ty*.35);K.ball.push(V.x);if(K.hand.length>120){K.hand.shift();K.ball.shift()}
  // 가로든 세로든 방향을 꺾는 순간 얼음이 벽에 부딪힙니다.
- const knock=(v,o,d,pk)=>{const s=Math.sign(v);K[pk]=Math.max(K[pk],Math.abs(v));if(s&&s!=K[d]&&Math.abs(v)>.12){const f=K[d]?cl(K[pk]/3.2,0,1):0;K[d]=s;K[pk]=0;return f}return 0};
- const f=Math.max(knock(V.vx,ovx,'dir','peak'),knock(V.vy*.6,ovy,'diry','peaky'));
+ const knock=(v,d,pk)=>{const s=Math.sign(v);K[pk]=Math.max(K[pk],Math.abs(v));if(s&&s!=K[d]&&Math.abs(v)>.12){const f=K[d]?cl(K[pk]/3.2,0,1):0;K[d]=s;K[pk]=0;return f}return 0};
+ const f=Math.max(knock(V.vx,'dir','peak'),knock(V.vy*.6,'diry','peaky'));
  if(f>.05&&!V.dance&&V.t-K.hit>.05){K.hit=V.t;V.hits++;V.hitp=f;V.hitx=-Math.sign(V.vx);V.hity=Math.sign(V.vy);Sound.ice(f);if(held&&navigator.vibrate)try{navigator.vibrate(4+f*9|0)}catch{}}}
 G.step=step;
 /* ── 따르기 ──
@@ -65,7 +62,7 @@ G.pourStep=pourStep;
 addEventListener('pointermove',e=>{if(e.pointerType!='touch'&&!V.shake&&!V.pour)V.mx=(e.clientX/innerWidth-.5)*2});
 const noMouse=matchMedia('(hover:none)').matches; // 휴대폰은 마우스가 없으니 천천히 저절로 움직입니다.
 let last=0,pa=0,ba=0;const keys=new Set();
-function frame(n){const dt=Math.min(.1,(n-last)/1000||0);last=n;V.t+=dt;const paused=!$('#page').hidden;
+function frame(n){if(Editor.on){last=n;requestAnimationFrame(frame);return}const dt=Math.min(.1,(n-last)/1000||0);last=n;V.t+=dt;const paused=!$('#page').hidden;
  if(!paused&&!G.manual){pa+=dt;while(pa>=1/60){pa-=1/60;if(V.pour){if(keys.has('ArrowRight')||keys.has('ArrowDown'))V.tiltTo=cl(V.tiltTo+.014,0,1);else if(!held)V.tiltTo=Math.max(0,V.tiltTo-.09);pourStep()}if(V.shake&&keys.size){V.tx=cl(V.tx+((keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0))*.028,0,1);V.ty=cl(V.ty+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0))*.028,0,1)}step()}ba+=dt;if(ba>=.5){ba-=.5;beat()}}
  V.sx=V.x+(V.shake?V.vx*pa:0);V.sy=V.y+(V.shake?V.vy*pa:0); // 화면 주사율이 높아도 매끄럽게
  Sound.slosh(V.shake&&!V.dance&&!paused?Math.min(1,Math.hypot(V.vx,V.vy)/4):0);Sound.stream(V.pour&&!paused?V.land:0,V.fill);
@@ -81,7 +78,7 @@ const take=e=>{const[a,b]=at(e);grab=V.pour?[V.tiltTo-a,0]:[V.tx-a,V.ty-b]};
 const aim=e=>{const[a,b]=at(e);if(V.pour){V.tiltTo=cl(a+grab[0],0,1);grab[0]=V.tiltTo-a}else{V.tx=cl(a+grab[0],0,1);V.ty=cl(b+grab[1],0,1);grab=[V.tx-a,V.ty-b]}};
 cv.addEventListener('pointerdown',e=>{Sound.start();if(V.shake||V.pour){held=true;V.hint=false;try{cv.setPointerCapture(e.pointerId)}catch{}take(e)}else if(V.pick){const i=Art.hitBottle(e.clientX,e.clientY);if(i>=0)$('#opts').children[i].click()}else advance()});
 cv.addEventListener('pointermove',e=>{if(held&&(V.shake||V.pour))aim(e);if(V.pick){V.hov=Art.hitBottle(e.clientX,e.clientY)}cv.style.cursor=V.shake||V.pour?held?'grabbing':'grab':V.pick&&V.hov>=0?'pointer':'default'});['pointerup','pointercancel'].forEach(k=>cv.addEventListener(k,()=>held=false));
-addEventListener('keydown',e=>{Sound.start();if(e.key=='Escape'){if(!$('#page').hidden)closePage&&closePage();else if(!$('#corner').hidden)settings();return}
+addEventListener('keydown',e=>{if(Editor.on)return;Sound.start();if(e.key=='Escape'){if(!$('#page').hidden)closePage&&closePage();else if(!$('#corner').hidden)settings();return}
  if(e.key.startsWith('Arrow')&&(V.shake||V.pour)){keys.add(e.key);V.hint=false;e.preventDefault()}
  if((e.key==' '||e.key=='Enter')&&!V.shake&&!V.pour&&document.activeElement.tagName!='BUTTON'){e.preventDefault();advance()}});
 addEventListener('keyup',e=>keys.delete(e.key));addEventListener('blur',()=>{keys.clear();held=false});
@@ -115,6 +112,7 @@ function settings(){return page((s,close)=>{const l=mk('label'),r=mk('input');r.
  const q=btn('',()=>{meta.fast=!meta.fast;saveMeta();lab()}),lab=()=>q.textContent=meta.fast?'글자를 한 번에 띄움':'글자를 천천히 띄움';lab();s.append(l,q);
  const mo=btn('',()=>{meta.still=!meta.still;Art.still(meta.still);saveMeta();ml()}),ml=()=>mo.textContent=meta.still?'화면 움직임 꺼짐':'화면 움직임 켜짐';ml();s.append(mo);
  const ad=btn('',()=>{if(meta.adult){meta.adult=false;saveMeta();al();return}close();page((s2,c2)=>{s2.append(mk('p','성인 장면은 만 19세 이상만 볼 수 있다.'));const ft=mk('footer');ft.append(btn('만 19세 이상이다',()=>{meta.adult=true;saveMeta();c2()}),btn('아니다',()=>c2()));s2.append(ft)})}),al=()=>ad.textContent=meta.adult?'성인 장면 켜짐':'성인 장면 꺼짐';al();s.append(ad);
+ if(MAKING&&meta.adult&&!noMouse)s.append(btn('장면 편집기',async()=>{close();await Editor.open(Object.keys(SCENES).map(g=>[g,GUESTS[g].n]))}));
  if(document.fullscreenEnabled)s.append(btn('전체 화면',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})));
  const f=mk('footer');f.append(btn('닫는다',()=>close()));if($('#title').hidden){f.append(btn('처음 화면으로',()=>location.reload()));s.append(mk('h3','손님이 떠날 때마다 저장된다.'))}s.append(f)})}
 $('#bNote').onclick=()=>note();$('#bSet').onclick=()=>settings();
@@ -169,7 +167,7 @@ async function afterhours(){const gs=Object.keys(BOND).filter(g=>rel(g)>0).sort(
  else{V.moodTo=1;await say(how=='full'?'한참을 그러고 있었다.':'손을 놓았다. 아직 따뜻했다.');await bump(g,how=='full'?20:10)}
  await leave();V.lamp=1}
 // 성인 장면을 꺼 두면 false를 돌려주고 춤으로 이어집니다.
-async function scene(g){if(!meta.adult)return false;const n=GUESTS[g].n;show(true);V.scene=g;V.dance=true;
+async function scene(g){if(!meta.adult)return false;const n=GUESTS[g].n;show(true);await Stage.load(g);V.scene=g;V.dance=true;
  const how=await play({t:GUESTS[g].t,name:n,done:'여기까지',first:'누른 채 움직인다.',lines:SCENES[g].lines});V.dance=false;
  line(how=='left'?'손을 멈췄다. 서두르지 않기로 했다.':'창밖이 밝아 올 때까지 간판을 켜지 않았다.');await new Promise(r=>adv=r);V.scene=null;await bump(g,how=='left'?-5:10);return true}
 

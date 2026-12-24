@@ -27,22 +27,12 @@
 - 고친 뒤 `python3 build.py` (필요: `pip install fonttools brotli`)
 - 확인: `node test/play.js`
 
-## 성인 장면에 그림 넣기
+## 장면에 그림 넣기
 
-그림을 `art/miran/`처럼 `art` 폴더에 두고 `src/bond.js`의 `SCENES`에 적습니다. 셋 중 하나를 고르세요.
+1. `dist/index.html`을 PC 브라우저로 열고 설정에서 성인 장면을 켠 뒤 **장면 편집기**를 누릅니다.
+2. 투명 PNG 조각들을 끌어다 놓습니다. 모든 조각을 같은 크기의 그림판 그대로 내보내면 자리가 저절로 맞습니다. 뒤에 있는 것부터 `01_`, `02_`로 이름을 붙이세요.
+3. **움직여 보기**에서 확인합니다. 저장은 자동이고 그 브라우저 안에만 남습니다.
+4. **파일로 빼기**로 받은 `이름.js`를 이 폴더의 `art/`에 넣고 `python3 build.py`를 실행하면 `dist/makcha.zip`에 함께 들어갑니다.
 
-```js
-miran:{
-  // 1. 파츠를 나눈 PNG. 뒤에 있는 것부터 적습니다. 화면은 1280x720, x와 y는 그림의 가운데입니다.
-  layers:[
-    {src:'art/miran/bg.png',  x:640,y:255,w:900},
-    {src:'art/miran/body.png',x:640,y:300,w:420,mx:60,my:30,rot:.05},
-    {src:'art/miran/hair.png',x:640,y:160,w:260,mx:60,my:30,rot:.05,lag:1}],
-  // 2. 영상에서 뽑은 연속 이미지. 마우스 좌우로 넘깁니다.
-  // frames:['art/miran/001.png','art/miran/002.png'],
-  face:{기본:'art/miran/f0.png',좋음:'art/miran/f1.png',싫음:'art/miran/f2.png'},
-  lines:{good:['…'],bad:['…']}}
-```
-
-`mx`, `my`는 마우스를 따라 움직이는 거리, `rot`은 기울기, `lag`는 늦게 따라오는 정도(0~1)입니다.
-3번째 방법인 Live2D는 아직 연결하지 않았습니다. `src/art.js`의 `scene()`에서 `s.x`, `s.y`(0~1)를 파라미터에 넣으면 됩니다.
+`art/`는 공개 저장소에 올라가지 않게 막아 두었습니다. 그림 파일은 따로 백업하세요.
+출시용 zip에서는 편집기가 자동으로 숨습니다. 표정과 대사는 `src/bond.js`의 `SCENES`에 적습니다.

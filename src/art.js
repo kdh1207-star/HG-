@@ -169,8 +169,7 @@ function hitBottle(px,py){const x=(px-ox)/k,y=(py-oy)/k;for(let i=0;i<BOT.n;i++)
 const ready=src=>{const i=img(src);return i.complete&&i.naturalWidth?i:null};
 function scene(s,t){const D=SCENES[s.scene],cx=W/2;g.fillStyle='#120f12';R(0,0,W,548);const f=Math.min(1,(VR-VL)/900);
  g.save();g.translate(cx-640*f,(1-f)*200);g.scale(f,f);
- if(D.frames&&D.frames.length){const im=ready(D.frames[Math.round(s.x*(D.frames.length-1))]);if(im){const h=510,w=h*im.naturalWidth/im.naturalHeight;g.drawImage(im,640-w/2,0,w,h)}}
- else if(D.layers&&D.layers.length)for(const l of D.layers){const im=ready(l.src);if(!im)continue;const q=l.lag||0,x=(s.x+(s.lag-s.x)*q-.5)*2,y=(s.y+(s.lagy-s.y)*q-.5)*2;g.save();g.translate(l.x+x*(l.mx||0),l.y-y*(l.my||0));g.rotate(x*(l.rot||0));g.drawImage(im,-l.w/2,-l.w*im.naturalHeight/im.naturalWidth/2,l.w,l.w*im.naturalHeight/im.naturalWidth);g.restore()}
+ const pk=Stage.packs[s.scene];if(pk&&pk.layers.length)Stage.draw(g,pk,s,t);
  else{const X=v=>400+v*480,Y=v=>400-v*190,x=X(s.x),y=Y(s.y),q=1+Math.min(.35,Math.abs(s.vx)*.09);g.strokeStyle=C.cream;g.lineWidth=14;g.lineCap='round';g.beginPath();g.moveTo(x,y-50);g.quadraticCurveTo(x,y-110,X(s.lag),Y(s.lagy)-125);g.stroke();g.fillStyle=s.trust<35?'#6f86b8':s.trust<70?'#c98a5a':'#d9636b';el(x,y,62*q,62/q);
   g.fillStyle='#a9ab8f';g.font='16px Makcha,serif';g.textAlign='center';g.fillText('임시 그림',640,482)}
  g.restore();
