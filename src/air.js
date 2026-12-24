@@ -16,7 +16,7 @@ let age=0;function glassStep(t,dt){for(let n=dt*20;n>0;n--)if(Math.random()<n)on
  b.globalCompositeOperation='destination-out';for(let n=dt*22;n>0;n--)if(Math.random()<n){b.beginPath();b.arc(rnd(0,GW),rnd(0,GH),6.5,0,7);b.fill()}b.globalCompositeOperation='source-over';
  if((age+=dt)>.25){age=0;wt.globalCompositeOperation='destination-out';wt.fillStyle='rgba(0,0,0,.035)';wt.fillRect(0,0,GW,GH);wt.globalCompositeOperation='source-over'}
  if((nextRun-=dt)<0&&run.length<12){nextRun=rnd(.3,1.2);run.push({x:rnd(6,GW-6),y:rnd(-4,GH*.5),r:rnd(1.9,3.3),v:0,go:rnd(8,30),hold:0,tr:0})}
- for(let i=run.length;i--;){const d=run[i];if(d.hold>0){d.hold-=dt;d.v*=.8}else{d.v+=(d.go-d.v)*dt*3;if(Math.random()<dt*.9){d.hold=rnd(.15,1.1);d.go=rnd(12,84)}} // 멈췄다가 미끄러집니다.
+ for(let i=run.length;i--;){const d=run[i];if(d.hold>0){d.hold-=dt;d.v*=.8}else{d.v+=(d.go-d.v)*dt*3;if(Math.random()<dt*.9){d.hold=rnd(.15,1.1);d.go=rnd(8,62)}} // 멈췄다가 미끄러집니다.
   const y=d.y;d.y+=d.v*dt;d.x+=Math.sin(d.y*.21+d.r*9)*d.v*dt*.12;b.globalCompositeOperation='destination-out';b.lineWidth=d.r*1.9;b.lineCap='round';b.beginPath();b.moveTo(d.x,y-1);b.lineTo(d.x,d.y);b.stroke();b.globalCompositeOperation='source-over';
   wt.strokeStyle='rgba(188,214,224,.5)';wt.lineCap='round';wt.lineWidth=d.r*1.1;wt.beginPath();wt.moveTo(d.x,y-1);wt.lineTo(d.x,d.y);wt.stroke();d.tr+=d.y-y;if(d.tr>5){d.tr=0;if(Math.random()<.65)bead(d.x+rnd(-.5,.5),y-d.r*1.6,rnd(.3,.85),.75);d.r-=.03}if(d.y>GH+6||d.r<.7)run.splice(i,1)}}
 let soft=null;function softCity(im){if(soft)return soft;const[c,x]=mk(1000,562);if('filter'in x)x.filter='blur(2.6px) brightness(1.12) contrast(1.05)';x.drawImage(im,-6,-3,1012,568);return soft=c}
@@ -26,14 +26,14 @@ const LAMPS=[[.414,.715,30,'255,226,160'],[.594,.61,20,'255,110,70'],[.56,.70,24
 function rain(g,t,L,T,w,h,city,cx,cy,cw,train){const ch=cw*.5625,gust=Math.sin(t*.23)*.5+Math.sin(t*.61+1)*.3,slant=.16+gust*.09;
  if(city)g.drawImage(softCity(city),cx,cy,cw,ch);
  const fall=(n,seed,len,speed,wid,al)=>{g.lineWidth=wid;for(let k=0;k<3;k++){g.strokeStyle=`rgba(196,218,226,${al*(.45+k*.28)})`;g.beginPath();for(let i=k;i<n;i+=3){const c=hash(i+seed)*9+t*speed*(.85+hash(i*3+seed)*.3),f=c%1,x=L-20+hash(i*7.7+seed+Math.floor(c)*13.1)*(w+50),y=T-len+f*(h+len*2),q=len*(.7+hash(i*5+seed)*.6);g.moveTo(x-(y-T)*slant,y);g.lineTo(x-(y+q-T)*slant,y+q)}g.stroke()}};
- fall(130,1,13,2.7,.5,.3); // 먼 비
+ fall(120,1,8,1.15,.5,.15); // 먼 비
  g.save();g.globalCompositeOperation='screen';LAMPS.forEach(([x,y,r,c],i)=>{const X=cx+x*cw,Y=cy+y*ch,a=.34+.05*Math.sin(t*(1.3+i*.4)+i)+(i==1&&Math.sin(t*7.3)*Math.sin(t*3.1)>.72?-.2:0),q=g.createRadialGradient(X,Y,0,X,Y,r);q.addColorStop(0,`rgba(${c},${a})`);q.addColorStop(1,`rgba(${c},0)`);g.fillStyle=q;g.fillRect(X-r,Y-r,r*2,r*2)});g.restore();
  train();
- fall(72,50,27,3.9,.75,.32);fall(24,90,50,5.4,1.15,.26); // 가까운 비
+ fall(66,50,17,1.7,.8,.17);fall(22,90,34,2.5,1.25,.14); // 가까운 비
  let q=g.createLinearGradient(0,T+h*.5,0,T+h);q.addColorStop(0,'rgba(150,178,186,0)');q.addColorStop(1,'rgba(150,178,186,.17)');g.fillStyle=q;g.fillRect(L,T,w,h); // 아래에 깔리는 물안개
- for(let i=0;i<16;i++){const c=t*(3.6+hash(i)*2.4)+hash(i*9),f=c%1,x=L+hash(i*3.3+Math.floor(c)*7)*w;g.strokeStyle=`rgba(214,230,234,${.4*(1-f)})`;g.lineWidth=.8;g.beginPath();g.ellipse(x,T+h-2,1+f*4,.4+f*1.3,0,Math.PI,0);g.stroke()} // 창틀에 튀는 물
+ for(let i=0;i<16;i++){const c=t*(2+hash(i)*1.6)+hash(i*9),f=c%1,x=L+hash(i*3.3+Math.floor(c)*7)*w;g.strokeStyle=`rgba(214,230,234,${.24*(1-f)})`;g.lineWidth=.8;g.beginPath();g.ellipse(x,T+h-2,1+f*4,.4+f*1.3,0,Math.PI,0);g.stroke()} // 창틀에 튀는 물
  if(!calm){const dt=Math.min(.05,Math.max(0,t-lastT));lastT=t;if(dt)glassStep(t,dt)}
- g.globalAlpha=.3;g.drawImage(wet,L,T,w,h);g.globalAlpha=.88;g.drawImage(beads,L,T,w,h);g.globalAlpha=1;const zx=w/GW,zy=h/GH;run.forEach(d=>{const st=1+Math.min(.9,d.v*.018);g.drawImage(lens,L+(d.x-d.r)*zx,T+(d.y-d.r*st*1.3)*zy,d.r*2*zx,d.r*2.5*st*zy)})}
+ g.globalAlpha=.18;g.drawImage(wet,L,T,w,h);g.globalAlpha=.55;g.drawImage(beads,L,T,w,h);g.globalAlpha=.62;const zx=w/GW,zy=h/GH;run.forEach(d=>{const st=1+Math.min(.9,d.v*.018);g.drawImage(lens,L+(d.x-d.r)*zx,T+(d.y-d.r*st*1.3)*zy,d.r*2*zx,d.r*2.5*st*zy)});g.globalAlpha=1}
 
 /* ── 먼지 ── 빛 속에 들어왔을 때만 보입니다. z는 0이 벽 쪽, 1이 눈앞입니다. */
 const [spot,o]=mk(32,32);{const q=o.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'rgba(255,240,208,1)');q.addColorStop(.35,'rgba(255,228,176,.55)');q.addColorStop(1,'rgba(255,214,150,0)');o.fillStyle=q;o.fillRect(0,0,32,32)}
