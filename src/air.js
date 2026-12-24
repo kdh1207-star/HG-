@@ -44,6 +44,6 @@ function dustStep(s){const t=s.t,dt=Math.min(.05,Math.max(0,t-dl));dl=t;if(calm|
   if(s.shake){const D=Math.hypot(m.x-hx,m.y-hy),f=Math.max(0,1-D/260);const e=Math.abs(s.vx)*f*dt;m.vx+=s.vx*330*f*dt+Math.sin(m.p*7+t*2)*60*e;m.vy+=-s.vy*220*f*dt+(Math.cos(m.p*5+t*1.7)*70-38)*e} // 손놀림에 휩쓸립니다.
   m.vx*=1-dt*.9;m.vy*=1-dt*.9;m.x+=(ax*k+m.vx)*dt;m.y+=(ay*k+m.vy)*dt;if(m.x<170)m.x=1110;if(m.x>1110)m.x=170;if(m.y<24)m.y=525;if(m.y>525)m.y=24}}
 function motes(g,s,front){if(!front)dustStep(s);const t=s.t;g.save();g.globalCompositeOperation='screen';
- for(const m of dust){if(front!=m.z>.55)continue;const P=calm?0:s.px,x=m.x-P*(8+m.z*24),y=m.y,I=cone(x,y,640-P*8,70,.95)+(cone(x,y,114-P*8,70,.7)+cone(x,y,1166-P*8,70,.7))*.3*s.lampV;if(I<.02)continue;
+ for(const m of dust){if(front!=m.z>.55)continue;const P=calm?0:s.px,x=m.x-P*(8+m.z*24),y=m.y,I=cone(x,y,640-P*8,70,.95)+(cone(x,y,321-P*8,70,.7)+cone(x,y,964-P*8,70,.7))*.3*s.lampV;if(I<.02)continue;
   const tw=.5+.5*Math.sin(t*m.w+m.p),near=m.z>.95,r=near?7.5:1.2+m.z*2.1,a=near?.17:(.24+.76*tw*tw*tw)*(.55+m.z*.6);g.globalAlpha=Math.min(1,I*1.25*a*(1-s.wary/200));g.drawImage(spot,x-r,y-r,r*2,r*2)}g.restore()}
 return{still(v){calm=v},rain,motes,dust,beads}})();

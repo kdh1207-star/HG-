@@ -94,7 +94,7 @@ function scene(s,t){const D=SCENES[s.scene],cx=W/2;g.fillStyle='#120f12';R(0,0,W
 const D={fx:2,p:0,city:3,wall:8,guest:14};
 const near=y=>-D.p*(14+Math.max(0,Math.min(1,(y-430)/110))*13); // 테이블 위의 밀림. 먼 끝 14, 눈앞 27
 // 홀 그림의 자리. k 크기, top 위로 올린 만큼, floor 벽과 바닥이 만나는 높이, win 창(왼쪽, 위, 오른쪽, 아래), lamps 등불
-const HALL={w:2050,h:768,k:.644,top:-62,floor:732,win:[72,161,393,525],lamps:[[208,177,.55],[1021,177,.8],[1842,177,.55]]};
+const HALL={w:2130,h:768,k:.62,top:-42,floor:732,win:[414,161,735,527],lamps:[[550,177,.55],[1065,177,.8],[1588,177,.55]]};
 const BX=(x,o=0)=>640+(x-HALL.w/2)*HALL.k+o,BY=y=>y*HALL.k+HALL.top;
 let far=null;function farHall(im){if(far)return far;const c=document.createElement('canvas'),w=c.width=im.naturalWidth,h=c.height=im.naturalHeight,x=c.getContext('2d'),m=HALL.lamps[1],F='filter'in x;if(F)x.filter='blur(1px) saturate(1.04) brightness(.88)';x.drawImage(im,0,0);if(F)x.filter='none';
  x.globalCompositeOperation='source-atop';
