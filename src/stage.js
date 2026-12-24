@@ -5,12 +5,13 @@
    soft 출렁일 곳(48x48 칸의 세기), wob 출렁이는 세기, hz 탱탱함(1초에 흔들리는 횟수), dur 오래 흔들리기, vol 입체감,
    va,vb 모양이 바뀌기 시작하고 끝나는 값,
    to 걸릴 조각, tx,ty 이 조각의 끝점(그림 안 0~1), ex,ey 상대 조각의 입구(그림 안 0~1), ga 들어가는 방향(도), near 반응 거리, gw 걸리는 폭,
-   hard 버티는 힘, give 눌리면 밀리는 정도, deep 들어가는 길이, side 옆으로 잡아 주기, pull 빠질 때 버티는 힘} */
+   hard 버티는 힘, give 눌리면 밀리는 정도, deep 들어가는 길이, side 옆으로 잡아 주기, pull 빠질 때 버티는 힘,
+   mouth 입구 모양(상대 그림 안 0~1 점 목록), hid 들어간 부분 가리기, dim 입구 그늘} */
 const Stage=(()=>{
 const packs={},cache=new Map(),W=1280,H=548,cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),RAD=Math.PI/180;
 const img=src=>{let i=cache.get(src);if(!i){i=new Image();i.src=src;cache.set(src,i)}return i},ok=i=>i.complete&&i.naturalWidth;
 const put=(k,c)=>{if(c)cache.set(k,Object.assign(c,{complete:true,naturalWidth:c.width,naturalHeight:c.height}));else cache.delete(k)}; // 고치는 중인 그림
-const blank=()=>({v:1,layers:[]}),fresh=o=>Object.assign({id:'c'+Math.random().toString(36).slice(2,9),name:'조각',imgs:[],x:640,y:274,px:.5,py:.5,w:300,r:0,a:1,mx:0,my:0,rot:0,lag:0,br:0,drive:'far',tall:1,gx:0,gy:0,fa:0,mix:true,up:null,clip:null,out:false,hide:false,cut:null,soft:null,wob:1,hz:2.4,dur:.5,vol:.6,va:0,vb:1,to:null,tx:.5,ty:.5,ex:.5,ey:.5,ga:0,near:90,gw:70,hard:70,give:10,deep:180,side:.85,pull:25},o);
+const blank=()=>({v:1,layers:[]}),fresh=o=>Object.assign({id:'c'+Math.random().toString(36).slice(2,9),name:'조각',imgs:[],x:640,y:274,px:.5,py:.5,w:300,r:0,a:1,mx:0,my:0,rot:0,lag:0,br:0,drive:'far',tall:1,gx:0,gy:0,fa:0,mix:true,up:null,clip:null,out:false,hide:false,cut:null,soft:null,wob:1,hz:2.4,dur:.5,vol:.6,va:0,vb:1,to:null,tx:.5,ty:.5,ex:.5,ey:.5,ga:0,near:90,gw:70,hard:70,give:10,deep:180,side:.85,pull:25,mouth:null,hid:true,dim:.5},o);
 // 손을 따라가는 용수철. 셰이커와 장면이 똑같이 씁니다.
 function follow(V,k){const c=2*Math.sqrt(k)*.82,h=1/120;for(let i=0;i<2;i++){V.vx+=((V.tx-V.x)*k-V.vx*c)*h;V.vy+=((V.ty-V.y)*k-V.vy*c)*h;V.x+=V.vx*h;V.y+=V.vy*h}
  V.x=cl(V.x,-.02,1.02);V.y=cl(V.y,-.03,1.04);V.lagv+=((V.x-V.lag)*80-V.lagv*7)/60;V.lagyv+=((V.y-V.lagy)*80-V.lagyv*7)/60;V.lag+=V.lagv/60;V.lagy+=V.lagyv/60}
@@ -81,19 +82,30 @@ function one(g,l,m,s,t,a=1,q0){const[w,h]=size(l),n=l.imgs.length,v=value(l,s,t)
  const F=q0&&push(l,m,w,h,q0);
  const A=a*cl(l.a+l.fa*v),put=(i,q)=>{const im=img(l.imgs[i]);if(q>.003&&ok(im)){g.globalAlpha=q;const b=F&&!l.imgs[i].startsWith('live:')&&bend(im,l,F,w*Math.hypot(g.getTransform().a,g.getTransform().b)*1.15);b?g.drawImage(...b,(-l.px-.32)*w,(-l.py-.32)*h,w*1.64,h*1.64):g.drawImage(im,-l.px*w,-l.py*h,w,h)}};
  if(n<2)put(0,A);else{const f=v*(n-1),i=Math.min(n-2,Math.floor(f)),d=f-i;if(l.mix){put(i,d<.5?A:A*(1-d)*2);put(i+1,d<.5?A*d*2:A)}else put(Math.round(f),A)}g.restore()}
-function draw(g,pack,s,t){const M=hold(pack,s,t),B=g.getTransform(),Q=sway(pack,M,t);g.save();g.imageSmoothingQuality='high';
- for(const l of pack.layers){if(l.hide||!l.imgs.length)continue;const m=M.get(l.id),c=l.clip&&l.clip!=l.id&&pack.layers.find(q=>q.id==l.clip);if(!c){one(g,l,m,s,t,1,Q.get(l.id));continue}
-  const b=buf[0],x=b.getContext('2d');if(b.width!=g.canvas.width||b.height!=g.canvas.height){b.width=g.canvas.width;b.height=g.canvas.height}x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.clearRect(0,0,b.width,b.height);x.setTransform(B);one(x,l,m,s,t,1,Q.get(l.id));x.globalCompositeOperation=l.out?'destination-out':'destination-in';
-  // 가릴 조각이 두 장으로 섞이는 중이어도 한 번에 지우도록 따로 그려 둡니다.
-  const d=buf[1],y=d.getContext('2d');if(d.width!=b.width||d.height!=b.height){d.width=b.width;d.height=b.height}y.setTransform(1,0,0,1,0,0);y.clearRect(0,0,d.width,d.height);y.setTransform(B);one(y,c,M.get(c.id),s,t,1,Q.get(c.id));x.setTransform(1,0,0,1,0,0);x.drawImage(d,0,0);x.globalCompositeOperation='source-over';
-  g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(b,0,0);g.restore()}
+// 들어간 부분 가리기. 입구보다 앞에 있는 곳과 입구 안쪽만 남기고, 입구 가장자리에 그늘을 줍니다.
+function lip(x,l,pack,M){const o=pack.layers.find(q=>q.id==l.to),m=M.get(o.id),A=l.ga*RAD,X=m.a*Math.cos(A)+m.c*Math.sin(A),Y=m.b*Math.cos(A)+m.d*Math.sin(A),d=Math.hypot(X,Y)||1,n=[X/d,Y/d],c=spot(o,l.ex,l.ey,m),F=4000,at=(p,a,b)=>[p[0]+n[0]*a-n[1]*b,p[1]+n[1]*a+n[0]*b],pts=l.mouth?l.mouth.map(p=>spot(o,p[0],p[1],m)):[at(c,0,-l.gw/2),at(c,0,l.gw/2)];
+ const P=new Path2D(),go=q=>{q.forEach((p,i)=>i?P.lineTo(...p):P.moveTo(...p));P.closePath()},ccw=q=>{let v=0;q.forEach((p,i)=>{const z=q[(i+1)%q.length];v+=p[0]*z[1]-z[0]*p[1]});return v<0?[...q].reverse():q};
+ go(ccw([at(c,0,-F),at(c,0,F),at(c,-F,F),at(c,-F,-F)])); // 입구 앞쪽 전체
+ if(l.mouth){go(ccw(pts));for(let i=0;i<pts.length;i++){const p=pts[i],z=pts[(i+1)%pts.length];go(ccw([p,z,at(z,-F,0),at(p,-F,0)]))}} // 입구와, 입구에서 바깥쪽으로 이어지는 곳
+ x.globalCompositeOperation='destination-in';x.fillStyle='#000';x.fill(P,'nonzero');
+ if(l.dim>0){const q=S0(l,pts,c,n);x.globalCompositeOperation='source-atop';x.lineCap=x.lineJoin='round';const w=l.gw*.3;for(let i=1;i<=6;i++){x.strokeStyle=`rgba(10,4,6,${l.dim*.16})`;x.lineWidth=w*i/3;x.beginPath();q.forEach(p=>x.lineTo(...p));x.stroke()}}x.globalCompositeOperation='source-over'}
+// 입구에서 들어가는 쪽 가장자리만
+const S0=(l,pts,c,n)=>{if(!l.mouth)return pts;const N=pts.length,D=pts.map(p=>(p[0]-c[0])*n[0]+(p[1]-c[1])*n[1]),k=D.findIndex((v,i)=>v>=0&&D[(i+N-1)%N]<0);if(k<0)return pts;const o=[];for(let i=0;i<N;i++){const j=(k+i)%N;if(D[j]<0)break;o.push(pts[j])}return o.length>1?o:pts};
+function draw(g,pack,s,t){const M=hold(pack,s,t),B=g.getTransform(),Q=sway(pack,M,t),by=new Map(pack.layers.map(l=>[l.id,l]));g.save();g.imageSmoothingQuality='high';
+ // 걸려 있는 조각과, 거기에 붙은 조각까지 같이 가립니다.
+ const hooked=l=>{for(let q=l,n=0;q&&n<20;q=by.get(q.up),n++)if(q.to&&q.hid&&by.has(q.to)){const S=live&&live.get(q.id);return S&&(S.on||S.touch)?q:null}return null};
+ for(const l of pack.layers){if(l.hide||!l.imgs.length)continue;const m=M.get(l.id),c=l.clip&&l.clip!=l.id&&by.get(l.clip),h=t!=0&&hooked(l);if(!c&&!h){one(g,l,m,s,t,1,Q.get(l.id));continue}
+  const b=buf[0],x=b.getContext('2d');if(b.width!=g.canvas.width||b.height!=g.canvas.height){b.width=g.canvas.width;b.height=g.canvas.height}x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.clearRect(0,0,b.width,b.height);x.setTransform(B);one(x,l,m,s,t,1,Q.get(l.id));if(h)lip(x,h,pack,M);
+  if(c){ // 가릴 조각이 두 장으로 섞이는 중이어도 한 번에 지우도록 따로 그려 둡니다.
+   x.globalCompositeOperation=l.out?'destination-out':'destination-in';const d=buf[1],y=d.getContext('2d');if(d.width!=b.width||d.height!=b.height){d.width=b.width;d.height=b.height}y.setTransform(1,0,0,1,0,0);y.clearRect(0,0,d.width,d.height);y.setTransform(B);one(y,c,M.get(c.id),s,t,1,Q.get(c.id));x.setTransform(1,0,0,1,0,0);x.drawImage(d,0,0);x.globalCompositeOperation='source-over'}
+  g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.drawImage(b,0,0);g.restore()}
  g.restore();return M}
 /* 저장. 이 브라우저 안(IndexedDB)에 두고, 출시할 때는 art 폴더의 파일로 뺍니다. */
 let mem={},dbp;const db=()=>dbp||(dbp=new Promise(r=>{setTimeout(r,1500,null);try{const q=indexedDB.open('makcha-art',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>r(q.result);q.onerror=q.onblocked=()=>r(null)}catch{r(null)}}));
 const ask=async(mode,f)=>{const d=await db();if(!d)return null;return new Promise(r=>{setTimeout(r,4000,null);try{const q=f(d.transaction('s',mode).objectStore('s'));q.onsuccess=()=>r(q.result??true);q.onerror=()=>r(null)}catch{r(null)}})};
 async function save(id,pack){mem[id]=pack;packs[id]=pack;return!!await ask('readwrite',s=>s.put(JSON.stringify(pack),id))}
 async function drop(id){delete mem[id];delete packs[id];await ask('readwrite',s=>s.delete(id))}
-const clean=p=>{const o=blank();o.layers=(p&&Array.isArray(p.layers)?p.layers:[]).filter(l=>l&&Array.isArray(l.imgs)).map(l=>{const q=fresh({});for(const k in q)if(typeof l[k]==typeof q[k]||(k=='up'||k=='clip'||k=='soft'||k=='to')&&(l[k]==null||typeof l[k]=='string'))q[k]=l[k];if(Array.isArray(l.cut)&&l.cut.length==6&&l.cut.every(Number.isFinite))q.cut=[...l.cut];q.imgs=l.imgs.filter(u=>typeof u=='string'&&u.startsWith('data:image/'));return q}).filter(l=>l.imgs.length);return o};
+const clean=p=>{const o=blank();o.layers=(p&&Array.isArray(p.layers)?p.layers:[]).filter(l=>l&&Array.isArray(l.imgs)).map(l=>{const q=fresh({});for(const k in q)if(k=='cut'||k=='mouth')continue;else if(typeof l[k]==typeof q[k]||(k=='up'||k=='clip'||k=='soft'||k=='to')&&(l[k]==null||typeof l[k]=='string'))q[k]=l[k];if(Array.isArray(l.cut)&&l.cut.length==6&&l.cut.every(Number.isFinite))q.cut=[...l.cut];if(Array.isArray(l.mouth)&&l.mouth.length>2&&l.mouth.length<200&&l.mouth.every(p=>Array.isArray(p)&&p.length==2&&p.every(Number.isFinite)))q.mouth=l.mouth.map(p=>[...p]);q.imgs=l.imgs.filter(u=>typeof u=='string'&&u.startsWith('data:image/'));return q}).filter(l=>l.imgs.length);return o};
 let waiting={};function arrive(id,p){packs[id]=clean(p);waiting[id]&&waiting[id]()} // art/이름.js 가 부릅니다.
 const file=id=>{const u=(/\/src\//.test(location.pathname)?'../art/':'art/')+id+'.js';if(location.protocol!='file:')return fetch(u).then(r=>r.ok?r.text():'').then(t=>{if(t.startsWith('Stage.arrive('))packs[id]=text2pack(t)}).catch(()=>{});
  return new Promise(r=>{const s=document.createElement('script'),end=()=>{delete waiting[id];s.remove();r()};setTimeout(end,8000);waiting[id]=end;s.onerror=s.onload=end;s.src=u;document.head.append(s)})};
