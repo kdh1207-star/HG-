@@ -112,7 +112,6 @@ function settings(){return page((s,close)=>{const l=mk('label'),r=mk('input');r.
  const q=btn('',()=>{meta.fast=!meta.fast;saveMeta();lab()}),lab=()=>q.textContent=meta.fast?'글자를 한 번에 띄움':'글자를 천천히 띄움';lab();s.append(l,q);
  const mo=btn('',()=>{meta.still=!meta.still;Art.still(meta.still);saveMeta();ml()}),ml=()=>mo.textContent=meta.still?'화면 움직임 꺼짐':'화면 움직임 켜짐';ml();s.append(mo);
  const ad=btn('',()=>{if(meta.adult){meta.adult=false;saveMeta();al();return}close();page((s2,c2)=>{s2.append(mk('p','성인 장면은 만 19세 이상만 볼 수 있다.'));const ft=mk('footer');ft.append(btn('만 19세 이상이다',()=>{meta.adult=true;saveMeta();c2()}),btn('아니다',()=>c2()));s2.append(ft)})}),al=()=>ad.textContent=meta.adult?'성인 장면 켜짐':'성인 장면 꺼짐';al();s.append(ad);
- if(MAKING&&meta.adult&&!noMouse)s.append(btn('장면 편집기',async()=>{close();await Editor.open(Object.keys(SCENES).map(g=>[g,GUESTS[g].n]))}));
  if(document.fullscreenEnabled)s.append(btn('전체 화면',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})));
  const f=mk('footer');f.append(btn('닫는다',()=>close()));if($('#title').hidden){f.append(btn('처음 화면으로',()=>location.reload()));s.append(mk('h3','손님이 떠날 때마다 저장된다.'))}s.append(f)})}
 $('#bNote').onclick=()=>note();$('#bSet').onclick=()=>settings();
@@ -194,10 +193,11 @@ async function endless(){P=Object.assign(fresh(),{items:['ear']});show(true);let
  const best=n>meta.best;if(best)meta.best=n;saveMeta();show(false);await card(`${n}잔`,[best?'가장 긴 밤이었다.':`가장 길었던 밤은 ${meta.best}잔.`]);location.reload()}
 
 /* ── 처음 화면 ── */
+async function makeScene(){if(!meta.adult){const y=await page((s,c)=>{s.append(mk('p','성인 장면을 만드는 도구다. 만 19세 이상만 쓸 수 있다.'));const f=mk('footer');f.append(btn('만 19세 이상이다',()=>c(true)),btn('아니다',()=>c(false)));s.append(f)});if(!y)return;meta.adult=true;saveMeta()}await Editor.open(Object.keys(SCENES).map(g=>[g,GUESTS[g].n]))}
 function title(){const r=store.get('run'),m=$('#menu'),go=f=>()=>{$('#title').hidden=true;f()};
  const items=[];if(r&&r.night!=null)items.push(btn('이어서',go(()=>{P=Object.assign(fresh(),r);P.night>=5?finale():story()})));
  items.push(btn(r?'새로 시작':'문을 연다',()=>{const f=go(()=>{P=fresh();save();story()});if(!r)return f();page((s,close)=>{s.append(mk('p','지금까지의 기록이 지워진다.'));const ft=mk('footer');ft.append(btn('지우고 시작한다',()=>{close();f()}),btn('그만둔다',()=>close()));s.append(ft)})}));
- if(meta.ends.length)items.push(btn('끝없는 밤',go(endless)));items.push(btn('설정',()=>settings()));m.replaceChildren(...items);
+ if(meta.ends.length)items.push(btn('끝없는 밤',go(endless)));items.push(btn('설정',()=>settings()));if(MAKING)items.push(btn('장면 편집기',makeScene));m.replaceChildren(...items);
  if(meta.ends.length){const p=mk('p',`본 결말 ${meta.ends.map(e=>ENDINGS[e].n).join(', ')} (${meta.ends.length}/3)`);p.style.cssText='width:100%;font-size:16px;color:var(--dim)';m.append(p)}}
 G.P=()=>P;G.meta=meta;Sound.set(meta.vol);Art.still(meta.still);title();requestAnimationFrame(frame);
 })();
