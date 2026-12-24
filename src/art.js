@@ -224,5 +224,7 @@ function draw(s){D.p=D.fx>1&&!calm?s.px:0;const t=calm?0:s.t,L=s.lampV,cx=W/2,ci
  g.restore()}
 // 화면 좌표를 셰이커 좌표(0~1)로
 function toShaker(px,py,big){const x=(px-ox)/k,y=(py-oy)/k;return[(x-W/2)/(2*reach())+.5,big?(410-y)/250:(440-y)/118]}
+// 장면에서는 마우스가 움직인 거리와 mx,my 250인 조각이 움직인 거리가 같습니다.
+const toScene=(px,py)=>{const f=Math.min(1,(VR-VL)/900);return[(px-ox)/k/f/500,-(py-oy)/k/f/500]};
 const toWorld=(px,py)=>[(px-ox)/k,(py-oy)/k];
-return{puppet,pose,D,HALL,still,draw,toShaker,toWorld,guest,hitBottle}})();
+return{puppet,pose,D,HALL,still,draw,toShaker,toWorld,toScene,guest,hitBottle}})();

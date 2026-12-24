@@ -1,22 +1,22 @@
 /* 장면 무대. 조각 그림들을 마우스에 맞춰 움직여 그립니다. 게임과 편집기가 같이 씁니다.
    조각 하나: {id,name,imgs:[그림,…],x,y 축의 자리(1280x548), px,py 그림 안에서 축의 위치 0~1, w 너비, r 기울기(도), a 진하기,
-   mx,my 마우스를 따라가는 거리, rot 도는 정도(도), lag 늦게 따라오기 0~1.5, br 숨쉬기,
+   tall 세로 비율, mx,my 마우스를 따라가는 거리(250이면 마우스와 똑같이), rot 도는 정도(도), lag 늦게 따라오기 0~1.5, br 숨쉬기,
    drive 모양이 무엇에 따라 바뀌나, gx,gy 늘어남, fa 나타나기, mix 부드럽게 섞기, up 붙은 조각, clip 가릴 조각, out 가리는 방식,
    soft 출렁일 곳(48x48 칸의 세기), wob 출렁이는 세기, hz 탱탱함(1초에 흔들리는 횟수), dur 오래 흔들리기, vol 입체감} */
 const Stage=(()=>{
 const packs={},cache=new Map(),W=1280,H=548,cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),RAD=Math.PI/180;
 const img=src=>{let i=cache.get(src);if(!i){i=new Image();i.src=src;cache.set(src,i)}return i},ok=i=>i.complete&&i.naturalWidth;
 const put=(k,c)=>{if(c)cache.set(k,Object.assign(c,{complete:true,naturalWidth:c.width,naturalHeight:c.height}));else cache.delete(k)}; // 고치는 중인 그림
-const blank=()=>({v:1,layers:[]}),fresh=o=>Object.assign({id:'c'+Math.random().toString(36).slice(2,9),name:'조각',imgs:[],x:640,y:274,px:.5,py:.5,w:300,r:0,a:1,mx:0,my:0,rot:0,lag:0,br:0,drive:'y',gx:0,gy:0,fa:0,mix:true,up:null,clip:null,out:false,hide:false,cut:null,soft:null,wob:1,hz:2.4,dur:.5,vol:.6},o);
+const blank=()=>({v:1,layers:[]}),fresh=o=>Object.assign({id:'c'+Math.random().toString(36).slice(2,9),name:'조각',imgs:[],x:640,y:274,px:.5,py:.5,w:300,r:0,a:1,mx:0,my:0,rot:0,lag:0,br:0,drive:'far',tall:1,gx:0,gy:0,fa:0,mix:true,up:null,clip:null,out:false,hide:false,cut:null,soft:null,wob:1,hz:2.4,dur:.5,vol:.6},o);
 // 손을 따라가는 용수철. 셰이커와 장면이 똑같이 씁니다.
 function follow(V,k){const c=2*Math.sqrt(k)*.82,h=1/120;for(let i=0;i<2;i++){V.vx+=((V.tx-V.x)*k-V.vx*c)*h;V.vy+=((V.ty-V.y)*k-V.vy*c)*h;V.x+=V.vx*h;V.y+=V.vy*h}
  V.x=cl(V.x,-.02,1.02);V.y=cl(V.y,-.03,1.04);V.lagv+=((V.x-V.lag)*80-V.lagv*7)/60;V.lagyv+=((V.y-V.lagy)*80-V.lagyv*7)/60;V.lag+=V.lagv/60;V.lagy+=V.lagyv/60}
 // 모양을 바꾸는 값 0~1
-const value=(l,s,t)=>cl(l.drive=='x'?s.x:l.drive=='y'?s.y:l.drive=='far'?Math.hypot((s.x-.5)*2,s.y):l.drive=='speed'?(s.sp??Math.hypot(s.vx,s.vy)/4):l.drive=='heat'?(s.trustV||0)/100:.5-.5*Math.cos(t*1.6));
-const size=l=>{const i=img(l.imgs[0]);return ok(i)?[l.w,l.w*i.naturalHeight/i.naturalWidth]:[l.w,l.w]};
+const value=(l,s,t)=>{const X=(s.x-.5)*2,Y=(s.y-.5)*2;return cl(({x:s.x,y:s.y,up:Y,dn:-Y,lf:-X,rt:X,far:Math.hypot(X,Y),speed:s.sp??Math.hypot(s.vx,s.vy)/4,heat:(s.trustV||0)/100})[l.drive]??.5-.5*Math.cos(t*1.6))};
+const size=l=>{const i=img(l.imgs[0]);return ok(i)?[l.w,l.w*l.tall*i.naturalHeight/i.naturalWidth]:[l.w,l.w*l.tall]};
 // 조각마다 처음 자리에서 얼마나 옮겨졌는지. 붙은 조각은 따라갑니다.
 function moves(pack,s,t){const by=new Map(pack.layers.map(l=>[l.id,l])),out=new Map();
- const get=(l,n)=>{if(out.has(l.id))return out.get(l.id);const q=l.lag,X=(s.x+(s.lag-s.x)*q-.5)*2,Y=s.y+(s.lagy-s.y)*q,v=value(l,s,t),b=l.br?Math.sin(t*1.7)*l.br:0;
+ const get=(l,n)=>{if(out.has(l.id))return out.get(l.id);const q=l.lag,X=(s.x+(s.lag-s.x)*q-.5)*2,Y=(s.y+(s.lagy-s.y)*q-.5)*2,v=value(l,s,t),b=l.br?Math.sin(t*1.7)*l.br:0;
   let m=new DOMMatrix().translate(l.x+X*l.mx,l.y-Y*l.my-b).rotate(X*l.rot).scale(Math.max(.02,1+l.gx*v),Math.max(.02,1+l.gy*v)).translate(-l.x,-l.y);const u=l.up&&by.get(l.up);if(u&&n<20)m=get(u,n+1).multiply(m);out.set(l.id,m);return m};
  pack.layers.forEach(l=>get(l,0));return out}
 /* 출렁임. 떨어뜨려 칠한 곳은 저마다 따로 출렁입니다(넷까지). 곳마다 용수철이 셋: 뿌리, 늦게 오는 끝, 앞뒤로 부푸는 정도.

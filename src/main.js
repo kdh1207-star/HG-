@@ -73,7 +73,7 @@ function frame(n){if(Editor.on){last=n;requestAnimationFrame(frame);return}const
 let sk='';function stat(){const g=V.goal?V.guest:null,b=g?P.bond[g]||0:0,off=Math.floor(V.wary/20),key=[g,b,off].join();if(key==sk)return;sk=key;$('#stat').classList.toggle('none',!g||!BOND[g]);$('#gname').textContent=g?GUESTS[g].n:'';$('#grel').textContent=g&&BOND[g]?REL[rel(g)]:'';$('#aff').style.width=b+'%';[...$('#lamps').children].forEach((x,i)=>x.classList.toggle('x',i>=5-off))}
 const cv=$('#scene');
 // 누른 자리에서 그대로 끌립니다. 끝에 닿은 뒤에도 손을 되돌리면 곧바로 따라 돌아옵니다.
-let grab=[0,0];const at=e=>V.pour?(([x,y])=>[(x+y*.55)/210,0])(Art.toWorld(e.clientX,e.clientY)):Art.toShaker(e.clientX,e.clientY,V.dance);
+let grab=[0,0];const at=e=>V.pour?(([x,y])=>[(x+y*.55)/210,0])(Art.toWorld(e.clientX,e.clientY)):V.scene?Art.toScene(e.clientX,e.clientY):Art.toShaker(e.clientX,e.clientY,V.dance);
 const take=e=>{const[a,b]=at(e);grab=V.pour?[V.tiltTo-a,0]:[V.tx-a,V.ty-b]};
 const aim=e=>{const[a,b]=at(e);if(V.pour){V.tiltTo=cl(a+grab[0],0,1);grab[0]=V.tiltTo-a}else{V.tx=cl(a+grab[0],0,1);V.ty=cl(b+grab[1],0,1);grab=[V.tx-a,V.ty-b]}};
 cv.addEventListener('pointerdown',e=>{Sound.start();if(V.shake||V.pour){held=true;V.hint=false;try{cv.setPointerCapture(e.pointerId)}catch{}take(e)}else if(V.pick){const i=Art.hitBottle(e.clientX,e.clientY);if(i>=0)$('#opts').children[i].click()}else advance()});
@@ -141,7 +141,7 @@ async function pour(b,hard){Object.assign(V,{pour:true,tilt:0,tiltv:0,tiltTo:0,f
  const d=V.fill-V.mark,a=Math.abs(d);return V.spilt?'spill':a<=V.tol?(Sound.found(),'good'):a<=V.tol*2.3?'ok':d<0?'short':'much'}
 // 마우스로 직접 움직이는 부분. 술, 춤, 성인 장면이 모두 이것을 씁니다. 결과: full(끝까지), part(중간에 마침), left(상대가 멈춤)
 async function play({t,name,hard=0,ask,done,first,lines}){
- Object.assign(V,{shake:true,x:.5,y:0,tx:.5,ty:0,vx:0,vy:0,ang:0,angv:0,lag:.5,lagv:0,lagy:0,lagyv:0,hint:!!first});if(first)line(first);
+ const y0=V.scene?.5:0;Object.assign(V,{shake:true,x:.5,y:y0,tx:.5,ty:y0,vx:0,vy:0,ang:0,angv:0,lag:.5,lagv:0,lagy:y0,lagyv:0,hint:!!first});if(first)line(first);
  let asks=!ask?0:P.items.includes('ear')?2:1;
  const how=await new Promise(res=>{K={t,name,hard,lines,hand:[],ball:[],lv:0,since:0,still:0,run:0,moved:false,time:0,said:0,dir:0,peak:0,diry:0,peaky:0,hit:-1,end(r){if(K.over)return;K.over=true;res(r)}};G.K=K;
   choose([...(ask?[{t:'묻는다',keep(b){if(!asks)return;asks--;K.said=K.time+1.5;line(ask,name);V.trust=cl(V.trust+2);if(!asks)b.disabled=true}}]:[]),{t:done,off:true,ref:b=>K.pourBtn=b,keep(){K.end('part')}}])});
