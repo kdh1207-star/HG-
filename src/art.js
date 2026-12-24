@@ -96,10 +96,10 @@ const near=y=>-D.p*(14+Math.max(0,Math.min(1,(y-430)/110))*13); // 테이블 위
 // 홀 그림의 자리. k 크기, top 위로 올린 만큼, floor 벽과 바닥이 만나는 높이, win 창(왼쪽, 위, 오른쪽, 아래), lamps 등불
 const HALL={w:2020,h:768,k:.66,top:-41,floor:653,win:[304,230,670,434],lamps:[[360,122,.6],[1010,122,.85],[1660,122,.6]]};
 const BX=(x,o=0)=>640+(x-HALL.w/2)*HALL.k+o,BY=y=>y*HALL.k+HALL.top;
-let far=null;function farHall(im){if(far)return far;const c=document.createElement('canvas'),w=c.width=im.naturalWidth,h=c.height=im.naturalHeight,x=c.getContext('2d'),m=HALL.lamps[1],F='filter'in x;if(F)x.filter='blur(1px) saturate(1.04) brightness(.88)';x.drawImage(im,0,0);if(F)x.filter='none';
+let far=null;function farHall(im){if(far)return far;const c=document.createElement('canvas'),w=HALL.w,h=HALL.h,r=im.naturalWidth/w,x=(c.width=im.naturalWidth,c.height=im.naturalHeight,c.getContext('2d')),m=HALL.lamps[1],F='filter'in x;x.scale(r,r);if(F)x.filter='blur(1.1px) saturate(1.04) brightness(.88)';x.drawImage(im,0,0,w,h);if(F)x.filter='none';
  x.globalCompositeOperation='source-atop';
  // 가운데 등불이 벽에 떨어뜨리는 빛
- if(F)x.filter='blur(16px)';let q=x.createLinearGradient(0,m[1],0,HALL.floor);q.addColorStop(0,'rgba(255,214,140,.5)');q.addColorStop(.6,'rgba(255,200,120,.16)');q.addColorStop(1,'rgba(255,200,120,.04)');x.fillStyle=q;x.beginPath();x.moveTo(m[0]-36,m[1]+4);x.lineTo(m[0]+36,m[1]+4);x.lineTo(m[0]+400,HALL.floor);x.lineTo(m[0]-400,HALL.floor);x.fill();if(F)x.filter='none';
+ if(F)x.filter=`blur(${16*r}px)`;let q=x.createLinearGradient(0,m[1],0,HALL.floor);q.addColorStop(0,'rgba(255,214,140,.5)');q.addColorStop(.6,'rgba(255,200,120,.16)');q.addColorStop(1,'rgba(255,200,120,.04)');x.fillStyle=q;x.beginPath();x.moveTo(m[0]-36,m[1]+4);x.lineTo(m[0]+36,m[1]+4);x.lineTo(m[0]+400,HALL.floor);x.lineTo(m[0]-400,HALL.floor);x.fill();if(F)x.filter='none';
  // 양 끝과 천장으로 갈수록 어둡게
  q=x.createRadialGradient(m[0],h*.42,150,m[0],h*.5,w*.56);q.addColorStop(0,'rgba(8,14,20,0)');q.addColorStop(.4,'rgba(8,14,20,.24)');q.addColorStop(1,'rgba(4,7,12,.72)');x.fillStyle=q;x.fillRect(0,0,w,h);
  q=x.createLinearGradient(0,0,0,150);q.addColorStop(0,'rgba(3,6,10,.6)');q.addColorStop(1,'rgba(3,6,10,0)');x.fillStyle=q;x.fillRect(0,0,w,150);
@@ -108,8 +108,8 @@ function back(s,t,city,hall){const f=D.fx,p=D.p,wall=-p*D.wall,sky=-p*D.city,L=B
  g.save();g.beginPath();g.rect(L,T,w,h);g.clip();g.fillStyle='#0a1218';R(L,T,w,h);const cw=Math.max(w+60,(h+46)*1.7778),ch=cw*.5625; // 창을 꽉 채우는 크기
  Air.rain(g,t,L,T,w,h,city,L+w/2-cw*.5+sky-wall,T-(ch-h)*.45,cw,()=>{if(s.train<=0)return;const x=L+w+20-(1-s.train)*1150+(sky-wall)*.6,y=T+h*.66;g.fillStyle='#05090a';R(x,y,660,28);g.fillStyle='#ffd98c';for(let i=0;i<20;i++)R(x+10+i*32,y+7,21,10);g.fillStyle='#ffd98c22';R(x,y+28,660,26)});
  if(f>1){const q=g.createLinearGradient(L,T,L+w,T+h);q.addColorStop(0,'#a9c8d014');q.addColorStop(.5,'#a9c8d000');q.addColorStop(1,'#0008');g.fillStyle=q;R(L,T,w,h)}g.restore();
- if(!hall)return;const im=f>1?farHall(hall):hall,W2=HALL.w*HALL.k,fl=HALL.floor;g.drawImage(im,0,0,HALL.w,fl,BX(0,wall),BY(0),W2,fl*HALL.k+.5);
- for(let y=fl;y<HALL.h;y+=9)g.drawImage(im,0,y,HALL.w,9,BX(0,wall*(1+(y-fl)/115*(f>1?1.1:0))),BY(y),W2,9*HALL.k+.4); // 바닥은 가까울수록 더 밀립니다.
+ if(!hall)return;const im=f>1?farHall(hall):hall,W2=HALL.w*HALL.k,fl=HALL.floor,r=(im.naturalWidth||im.width)/HALL.w;g.drawImage(im,0,0,HALL.w*r,fl*r,BX(0,wall),BY(0),W2,fl*HALL.k+.5);
+ for(let y=fl;y<HALL.h;y+=9)g.drawImage(im,0,y*r,HALL.w*r,9*r,BX(0,wall*(1+(y-fl)/115*(f>1?1.1:0))),BY(y),W2,9*HALL.k+.4); // 바닥은 가까울수록 더 밀립니다.
  if(f==1){g.fillStyle='rgba(5,8,14,.45)';R(0,0,W,432)}
  if(f>1){ // 등불 아래의 공기와 먼지
   g.save();g.globalCompositeOperation='screen';const c=640+wall,on=s.lampV;
