@@ -9,8 +9,8 @@ function bot(mode){ // 페이지 안에서 실행
  window.__iv=setInterval(()=>{const q=s=>document.querySelector(s),by=t=>[...document.querySelectorAll('#opts button')].find(b=>b.textContent.startsWith(t)&&!b.disabled);
   if(!q('#card').hidden)return G.card();
   if(!q('#page').hidden){const v=all.find(v=>q('#sheet h3').textContent.includes(v.say));const b=[...document.querySelectorAll('#sheet .pick button')].find(b=>b.textContent==FACTS[v.lie]);return (b||q('#sheet footer button')).click()}
-  if(V.shake&&G.K&&!G.K.over){const K=G.K;let n=0;while(!K.over&&n++<60*180){const T=n/60;const[h,a]=mode=='wild'?[4,.3]:mode=='idle'?[0,0]:hands[temper()](T);ph+=h/60;V.tx=a?.5+a*Math.sin(ph*6.283):V.tx;G.step();if(n%30==0)G.beat();if(mode=='lazy'&&V.trust>=50&&!K.over){const b=by('따른다');if(b)b.click();break}}
-   log.push([V.guest,+(n/60).toFixed(0),Math.round(V.trust),Math.round(V.wary)]);if(mode=='idle')K.end('left');return}
+  if(V.shake&&G.K&&!G.K.over){const K=G.K;let n=0;while(!K.over&&n++<60*180){const T=n/60;const[h,a]=mode=='wild'?[4,.3]:mode=='idle'?[0,0]:hands[temper()](T);ph+=h/60;V.tx=a?.5+a*Math.sin(ph*6.283):V.tx;G.step();if(n%30==0)G.beat();if(mode=='lazy'&&V.trust>=50&&!K.over){const b=by('따른다')||by('여기까지');if(b)b.click();break}}
+   log.push([(V.scene?'장면:':V.dance?'춤:':'')+V.guest,+(n/60).toFixed(0),Math.round(V.trust),Math.round(V.wary)]);if(mode=='idle')K.end('left');return}
   const line=q('#line').textContent;
   if(by('넘어간다')){const v=all.find(v=>v.say==line);if(!v)return;return by(mode=='good'&&v.lie?'짚는다':'넘어간다').click()}
   const bs=[...document.querySelectorAll('#opts button')].filter(b=>!b.disabled);
@@ -18,9 +18,9 @@ function bot(mode){ // 페이지 안에서 실행
   if(by('그냥 닫는다')){return (mode=='good'&&bs.length>1?bs[0]:by('그냥 닫는다')).click()}
   if(bs.length&&!V.shake)return bs[0].click();
   G.advance()},4)}
-(async()=>{const b=await chromium.launch();const jobs=[['good','open'],['lazy',null],['wild','close']].map(async([mode,want])=>{const c=await b.newContext({viewport:{width:1100,height:700}}),p=await c.newPage(),er=[];p.on('pageerror',e=>er.push(e.stack));
-  await p.goto(url);await p.evaluate(()=>{window.__orig=1});await p.click('#menu button');await p.evaluate(bot,mode);
+(async()=>{const b=await chromium.launch();const jobs=[['good','open'],['lazy',null],['wild','close'],['good','open',true]].map(async([mode,want,adult])=>{const c=await b.newContext({viewport:{width:1100,height:700}}),p=await c.newPage(),er=[];p.on('pageerror',e=>er.push(e.stack));
+  await p.goto(url);if(adult)await p.evaluate(()=>{__makcha.meta.adult=true});await p.evaluate(()=>{window.__orig=1});await p.click('#menu button');await p.evaluate(bot,mode);
   let log=[],info;for(let i=0;i<220;i++){await p.waitForTimeout(200);const s=await p.evaluate(()=>window.__orig?{log:window.__log,P:window.__makcha.P()}:null).catch(()=>null);if(!s)break;log=s.log;info=s.P}
   await p.waitForTimeout(300);const meta=JSON.parse(await p.evaluate(()=>localStorage.getItem('makcha-1meta')));
-  console.log(mode,'결말',meta.ends,'단서',info.clues.length,'돈',info.money,'물건',info.items.join(),want&&!meta.ends.includes(want)?'<<< 예상과 다름':'','오류',er);console.log('  ',JSON.stringify(log));
+  console.log(mode,adult?'성인 켬':'성인 끔','관계',JSON.stringify(info.bond),'장면',log.filter(l=>l[0].startsWith('장면')).length,'결말',meta.ends,'단서',info.clues.length,'돈',info.money,'물건',info.items.join(),want&&!meta.ends.includes(want)?'<<< 예상과 다름':'','오류',er);console.log('  ',JSON.stringify(log));
   if(mode=='good'){console.log('  메뉴',await p.$$eval('#menu button',x=>x.map(e=>e.textContent)))}await c.close()});await Promise.all(jobs);await b.close()})()

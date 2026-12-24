@@ -39,16 +39,30 @@ function faceOf(id,m,lx,ly,blink,talk,t){g.fillStyle=SKIN[id];R(-24,40,48,74);g.
  if(id=='seonju'){g.fillStyle=C.red;el(-60,19,5,5);el(60,19,5,5)}
  if(id=='ian'){g.lineWidth=2;g.globalAlpha=.4;path('M-34 16L-18 19M34 16L18 19',1);g.globalAlpha=1}}
 function guest(s,t){const id=s.guest;if(!id||s.show<=.01)return;const m=s.mood,back=s.wary/100,lean=calm?0:s.lean;
- g.save();g.globalAlpha=s.show;const z=1.12-back*.2+s.trust/1500;g.translate(W/2+s.gx+lean*16,254+(1-s.show)*18+(calm?0:Math.sin(t*1.5)*2)+back*14);g.scale(z,z);
+ g.save();g.globalAlpha=s.show;const z=1.12-back*.2+s.trust/1500;g.translate(W/2+s.gx+(s.dance?(s.x-.5)*reach()*1.1:lean*16),254+(s.dance?30-s.y*60:0)+(1-s.show)*18+(calm?0:Math.sin(t*1.5)*2)+back*14);g.scale(z,z);
  const a=GUESTS[id].art;if(a){const im=img(m>.3&&a.좋음||m<-.3&&a.싫음||a.기본);if(im.complete&&im.naturalWidth){const h=440,w=h*im.naturalWidth/im.naturalHeight;g.drawImage(im,-w/2,-110,w,h)}g.restore();return}
- g.save();g.rotate(lean*.05);if(BACK[id])BACK[id]();g.restore();BODY[id]();g.save();g.rotate(lean*.05);faceOf(id,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[id]();g.restore();g.restore()}
+ g.save();g.rotate((s.dance&&!calm?(s.lag-.5)*2.4:lean)*.05);if(BACK[id])BACK[id]();g.restore();BODY[id]();g.save();g.rotate(lean*.05);faceOf(id,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[id]();g.restore();g.restore()}
 function shaker(s){const x=W/2+(s.x-.5)*2*reach(),y=478-s.y*110,tilt=calm?0:Math.max(-.6,Math.min(.6,s.vx*.13));g.save();g.translate(x,y);g.rotate(tilt);
  const st=s.own.silver;g.fillStyle=st?'#d9dccf':'#a7ab98';path('M-29-34L-23 66Q0 74 23 66L29-34Z');g.fillStyle=st?'#eef0e4':'#c2c5b2';path('M-29-38L-21-78Q0-90 21-78L29-38Z');R(-13,-104,26,20);g.fillStyle='#0b1a1755';path('M8-34L8 70Q18 69 23 66L29-34Z');g.fillStyle=C.ink;R(-30,-39,60,4);
  g.restore();
- if(s.hint){g.strokeStyle=C.cream;g.lineWidth=2;g.globalAlpha=.5+.4*Math.sin(s.t*4);path(`M${x-62} ${y}l-24 0l8-7m-8 7l8 7M${x+62} ${y}l24 0l-8-7m8 7l-8 7`,1);g.globalAlpha=1}}
+ if(s.hint)arrows(x,y,62,s.t)}
+function arrows(x,y,d=190,t=performance.now()/1000){g.strokeStyle=C.cream;g.lineWidth=2;g.globalAlpha=.5+.4*Math.sin(t*4);path(`M${x-d} ${y}l-24 0l8-7m-8 7l8 7M${x+d} ${y}l24 0l-8-7m8 7l-8 7`,1);g.globalAlpha=1}
 const reach=()=>Math.min(250,W*.32);
 function glass(s){const x=W/2+Math.min(420,W/2-44),y=498;g.fillStyle=C.red;const h=74*s.trustV/100;if(h>1){const w=17+7*h/74;poly(x-17,y-4,x-w,y-4-h,x+w,y-4-h,x+17,y-4)}
  g.strokeStyle=C.cream;g.lineWidth=2.5;path(`M${x-27} ${y-88}L${x-19} ${y-1}L${x+19} ${y-1}L${x+27} ${y-88}`,1);g.lineWidth=2;path(`M${x-32} ${y-41}l-10 0`,1)}
+// 성인 장면. SCENES에 넣은 그림을 마우스에 맞춰 움직입니다. 그림이 없으면 임시 도형을 그립니다.
+const ready=src=>{const i=img(src);return i.complete&&i.naturalWidth?i:null};
+function scene(s,t){const D=SCENES[s.scene],cx=W/2;g.fillStyle='#120f12';R(0,0,W,H);const f=Math.min(1,W/900),ox=cx-640*f;
+ g.save();g.translate(ox,(1-f)*200);g.scale(f,f);
+ if(D.frames&&D.frames.length){const im=ready(D.frames[Math.round(s.x*(D.frames.length-1))]);if(im){const h=510,w=h*im.naturalWidth/im.naturalHeight;g.drawImage(im,640-w/2,0,w,h)}}
+ else if(D.layers&&D.layers.length)for(const l of D.layers){const im=ready(l.src);if(!im)continue;const q=l.lag||0,x=(s.x+(s.lag-s.x)*q-.5)*2,y=(s.y+(s.lagy-s.y)*q-.5)*2;g.save();g.translate(l.x+x*(l.mx||0),l.y-y*(l.my||0));g.rotate(x*(l.rot||0));g.drawImage(im,-l.w/2,-l.w*im.naturalHeight/im.naturalWidth/2,l.w,l.w*im.naturalHeight/im.naturalWidth);g.restore()}
+ else{const X=v=>400+v*480,Y=v=>400-v*190,x=X(s.x),y=Y(s.y),q=1+Math.min(.35,Math.abs(s.vx)*.09);g.strokeStyle=C.cream;g.lineWidth=14;g.lineCap='round';g.beginPath();g.moveTo(x,y-50);g.quadraticCurveTo(x,y-110,X(s.lag),Y(s.lagy)-125);g.stroke();g.fillStyle=s.trust<35?'#6f86b8':s.trust<70?'#c98a5a':'#d9636b';el(x,y,62*q,62/q);
+  g.fillStyle='#a9ab8f';g.font='16px Makcha,serif';g.textAlign='center';g.fillText('임시 그림',640,482)}
+ g.restore();
+ const m=s.mood,F=D.face,b=Math.min(170,W*.27),fx=W-b-18,fy=64;g.save();g.beginPath();g.rect(fx,fy,b,b);g.clip();g.fillStyle=C.wall;R(fx,fy,b,b);const im=F&&ready(m>.3&&F.좋음||m<-.3&&F.싫음||F.기본);
+ if(im)g.drawImage(im,fx,fy,b,b);else{g.translate(fx+b/2,fy+b*.56);g.scale(b/215,b/215);if(BACK[s.scene])BACK[s.scene]();faceOf(s.scene,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[s.scene]()}g.restore();
+ g.strokeStyle=C.cream;g.lineWidth=2;g.strokeRect(fx,fy,b,b);
+ glass(s);if(s.wary>0){g.fillStyle=`rgba(30,50,90,${s.wary/260})`;R(0,0,W,498)}if(s.hint)arrows(cx,300)}
 function draw(s){const t=s.t;g.setTransform(k,0,0,k,0,0);const cx=W/2;
  g.fillStyle=C.wall;R(0,0,W,H);
  // 벽널
@@ -68,8 +82,8 @@ function draw(s){const t=s.t;g.setTransform(k,0,0,k,0,0);const cx=W/2;
  for(let i=0;i<5;i++){const x=cx-112+i*56,on=s.lamp&&i<5-off;g.fillStyle='#091512';R(x-7,34,14,9);g.fillStyle=on?'#f4e7b8':'#31483f';el(x,53,10,12)}
  // 카운터
  g.fillStyle='#27493d';R(0,498,W,12);g.fillStyle=C.ink;R(0,510,W,H-510);
- if(s.bar)glass(s);if(s.shake)shaker(s);
+ if(s.bar)glass(s);if(s.shake&&!s.dance)shaker(s);if(s.dance&&s.hint&&!s.scene)arrows(cx,300);if(s.scene)scene(s,t);
  if(s.fade>0){g.fillStyle=`rgba(11,26,23,${s.fade})`;R(0,0,W,H)}}
 // 화면 좌표를 셰이커 좌표(0~1)로
-function toShaker(px,py){const x=px/innerWidth*W,y=py/innerHeight*H;return[(x-W/2)/(2*reach())+.5,(478-y)/110]}
+function toShaker(px,py,big){const x=px/innerWidth*W,y=py/innerHeight*H;return big?[(x-W/2)/(2*reach())+.5,(430-y)/250]:[(x-W/2)/(2*reach())+.5,(478-y)/110]}
 return{draw,toShaker}})();

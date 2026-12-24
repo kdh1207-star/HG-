@@ -2,12 +2,12 @@
 const $=q=>document.querySelector(q),KEY='makcha-1',rnd=a=>a[Math.random()*a.length|0],cl=(v,a=0,b=100)=>Math.max(a,Math.min(b,v)),wait=ms=>new Promise(r=>setTimeout(r,ms*G.speed));
 const G={speed:1};window.__makcha=G;
 let mem={};const store={get(k){try{return JSON.parse(localStorage.getItem(KEY+k))}catch{return mem[k]??null}},set(k,v){mem[k]=v;try{localStorage.setItem(KEY+k,JSON.stringify(v))}catch{}}};
-const fresh=()=>({night:0,idx:0,money:0,facts:[],clues:[],items:[],known:[]});
-let P=fresh(),meta=Object.assign({ends:[],best:0,vol:.6,fast:false,taught:false},store.get('meta')||{});
+const fresh=()=>({night:0,idx:0,money:0,facts:[],clues:[],items:[],known:[],bond:{}});
+let P=fresh(),meta=Object.assign({ends:[],best:0,vol:.6,fast:false,taught:false,adult:false},store.get('meta')||{});
 const saveMeta=()=>store.set('meta',meta),save=()=>store.set('run',P);
 
 // 화면 상태. art.js가 매 프레임 읽습니다.
-const V={t:0,guest:null,show:0,goal:0,gx:0,mood:0,moodTo:0,lean:0,lx:0,ly:0,talking:false,trust:0,trustV:0,wary:0,x:.5,y:0,vx:0,vy:0,tx:.5,ty:0,shake:false,bar:false,hint:false,train:0,fade:0,lamp:1,own:{}};G.V=V;
+const V={t:0,guest:null,show:0,goal:0,gx:0,mood:0,moodTo:0,lean:0,lx:0,ly:0,talking:false,trust:0,trustV:0,wary:0,x:.5,y:0,vx:0,vy:0,tx:.5,ty:0,shake:false,bar:false,hint:false,train:0,fade:0,lamp:1,own:{},dance:false,scene:null,lag:.5,lagv:0,lagy:0,lagyv:0};G.V=V;
 
 /* ── 셰이커 판정 ── */
 let K=null,held=false;
@@ -28,15 +28,16 @@ function beat(){if(!K||K.over)return;K.time+=.5;const r=judge(),hard=(1+K.hard*.
  else if(r>0){V.trust=cl(V.trust+2.1);V.wary=cl(V.wary-.9);V.moodTo=V.trust>70?1:.6}
  else if(r<0){V.wary=cl(V.wary+3.4*hard);V.moodTo=V.wary>60?-1:-.6}else{V.trust=cl(V.trust+.5);V.moodTo=0}
  if(Math.floor(V.wary/20)>off)Sound.bulb();
- if(r&&K.time-K.said>=4.5){K.said=K.time;const T=TEMPER[K.t=='all'?rnd(['slow','rest','wide']):K.t];line(rnd(r>0?T.good:T.bad),K.name)}
+ if(r&&K.time-K.said>=4.5){K.said=K.time;const T=K.lines||(V.dance?MOVE:TEMPER)[K.t=='all'?rnd(['slow','rest','wide']):K.t];line(rnd(r>0?T.good:T.bad),K.name)}
  if(V.trust>=50&&K.pourBtn)K.pourBtn.disabled=false;
  if(V.wary>=100)K.end('left');else if(V.trust>=100)K.end('full')}
 G.beat=beat;
 function step(){ // 초당 60번
  if(!V.shake)return;const k=(P.items.includes('silver')?260:190)-V.wary*1.1,c=26;
  V.vx+=((V.tx-V.x)*k-V.vx*c)/60;V.vy+=((V.ty-V.y)*k-V.vy*c)/60;V.x=cl(V.x+V.vx/60,0,1);V.y=cl(V.y+V.vy/60,0,1);
+ V.lagv+=((V.x-V.lag)*80-V.lagv*7)/60;V.lagyv+=((V.y-V.lagy)*80-V.lagyv*7)/60;V.lag+=V.lagv/60;V.lagy+=V.lagyv/60; // 머리카락처럼 늦게 따라오는 부분
  if(!K)return;K.hand.push(V.tx+V.ty*.35);K.ball.push(V.x);if(K.hand.length>120){K.hand.shift();K.ball.shift()}
- const s=Math.sign(V.vx);if(s&&s!=K.dir&&Math.abs(V.vx)>.15){K.dir=s;Sound.ice(Math.abs(V.vx)/3+K.peak/4);K.peak=0}K.peak=Math.max(K.peak,Math.abs(V.vx))}
+ const s=Math.sign(V.vx);if(s&&s!=K.dir&&Math.abs(V.vx)>.15){K.dir=s;if(!V.dance)Sound.ice(Math.abs(V.vx)/3+K.peak/4);K.peak=0}K.peak=Math.max(K.peak,Math.abs(V.vx))}
 G.step=step;
 
 /* ── 화면 순환 ── */
@@ -44,9 +45,9 @@ let last=0,pa=0,ba=0;const keys=new Set();
 function frame(n){const dt=Math.min(.1,(n-last)/1000||0);last=n;V.t+=dt;const paused=!$('#page').hidden;
  if(!paused&&!G.manual){pa+=dt;while(pa>=1/60){pa-=1/60;if(V.shake&&keys.size){V.tx=cl(V.tx+((keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0))*.028,0,1);V.ty=cl(V.ty+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0))*.028,0,1)}step()}ba+=dt;if(ba>=.5){ba-=.5;beat()}}
  const e=(a,b,r)=>a+(b-a)*Math.min(1,dt*r);V.show=e(V.show,V.goal,3.2);V.gx=e(V.gx,0,2.6);V.mood=e(V.mood,V.moodTo,6);V.trustV=e(V.trustV,V.trust,5);
- V.lean=e(V.lean,V.shake?(V.x-.5)*1.2:0,4);V.lx=e(V.lx,V.shake?(V.x-.5)*2:Math.sin(V.t*.4)*.3,8);V.ly=e(V.ly,V.shake?1-V.y*.8:0,8);if(V.train>0)V.train=Math.max(0,V.train-dt/6);
+ V.lean=e(V.lean,V.shake?(V.x-.5)*(V.dance?2.4:1.2):0,V.dance?12:4);V.lx=e(V.lx,V.shake?(V.x-.5)*2:Math.sin(V.t*.4)*.3,8);V.ly=e(V.ly,V.shake?1-V.y*.8:0,8);if(V.train>0)V.train=Math.max(0,V.train-dt/6);
  V.own.silver=P.items.includes('silver');Art.draw(V);requestAnimationFrame(frame)}
-const cv=$('#scene');const aim=e=>{const[a,b]=Art.toShaker(e.clientX,e.clientY);V.tx=cl(a,0,1);V.ty=cl(b,0,1)};
+const cv=$('#scene');const aim=e=>{const[a,b]=Art.toShaker(e.clientX,e.clientY,V.dance);V.tx=cl(a,0,1);V.ty=cl(b,0,1)};
 cv.addEventListener('pointerdown',e=>{Sound.start();if(V.shake){held=true;V.hint=false;try{cv.setPointerCapture(e.pointerId)}catch{}aim(e)}else advance()});
 cv.addEventListener('pointermove',e=>{if(held&&V.shake)aim(e)});['pointerup','pointercancel'].forEach(k=>cv.addEventListener(k,()=>held=false));
 addEventListener('keydown',e=>{Sound.start();if(e.key=='Escape'){if(!$('#page').hidden)closePage&&closePage();else if(!$('#corner').hidden)settings();return}
@@ -76,38 +77,62 @@ const mk=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt)e.textConten
 const btn=(t,f)=>{const b=mk('button',t);b.onclick=()=>{Sound.start();Sound.tap();f()};return b};
 function note(pick){return page((s,close)=>{const h=(t,items,cls)=>{if(!items.length)return;s.append(mk('h3',t));const u=mk('ul');items.forEach(i=>u.append(mk('li',i,cls)));s.append(u)};
  if(pick){s.append(mk('h3',`“${pick}”`),mk('h3','무엇과 어긋나나'));const d=mk('div','', 'pick');P.facts.forEach(f=>d.append(btn(FACTS[f],()=>close(f))));s.append(d)}
- else{$('#bNote').classList.remove('new');h('들은 것',P.facts.map(f=>FACTS[f]));h('알아낸 것',P.clues.map(c=>CLUES[c]),'c');h('손님',P.known.map(g=>`${GUESTS[g].n}, ${GUESTS[g].job}. ${TEMPER[GUESTS[g].t].n}.`));
+ else{$('#bNote').classList.remove('new');h('들은 것',P.facts.map(f=>FACTS[f]));h('알아낸 것',P.clues.map(c=>CLUES[c]),'c');h('손님',Object.keys(BOND).filter(g=>P.known.includes(g)||g in P.bond).map(g=>`${GUESTS[g].n}, ${GUESTS[g].job}, ${AGE[g]}세. ${REL[rel(g)]} ${'●'.repeat(rel(g))}${'○'.repeat(3-rel(g))}${P.known.includes(g)?` ${TEMPER[GUESTS[g].t].n}.`:''}`));
   h('메모',['잔이 차면 마음이 열린다. 금을 넘으면 따라도 된다.','등은 다섯 개. 다 꺼지면 손님은 일어난다.','손을 멈추면 등이 다시 켜진다.'])}
  const f=mk('footer');f.append(btn(pick?'그만둔다':'덮는다',()=>close(null)));s.append(f)})}
 function settings(){return page((s,close)=>{const l=mk('label'),r=mk('input');r.type='range';r.min=0;r.max=1;r.step=.05;r.value=meta.vol;r.oninput=()=>{meta.vol=+r.value;Sound.set(meta.vol);saveMeta()};l.append(mk('span','소리'),r);
  const q=btn('',()=>{meta.fast=!meta.fast;saveMeta();lab()}),lab=()=>q.textContent=meta.fast?'글자를 한 번에 띄움':'글자를 천천히 띄움';lab();s.append(l,q);
+ const ad=btn('',()=>{if(meta.adult){meta.adult=false;saveMeta();al();return}close();page((s2,c2)=>{s2.append(mk('p','성인 장면은 만 19세 이상만 볼 수 있다.'));const ft=mk('footer');ft.append(btn('만 19세 이상이다',()=>{meta.adult=true;saveMeta();c2()}),btn('아니다',()=>c2()));s2.append(ft)})}),al=()=>ad.textContent=meta.adult?'성인 장면 켜짐':'성인 장면 꺼짐';al();s.append(ad);
  if(document.fullscreenEnabled)s.append(btn('전체 화면',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})));
  const f=mk('footer');f.append(btn('닫는다',()=>close()));if($('#title').hidden){f.append(btn('처음 화면으로',()=>location.reload()));s.append(mk('h3','손님이 떠날 때마다 저장된다.'))}s.append(f)})}
 $('#bNote').onclick=()=>note();$('#bSet').onclick=()=>settings();
 
+/* ── 관계 ── */
+const rel=g=>REL_AT.filter(a=>(P.bond[g]||0)>=a).length-1;G.rel=rel;
+async function bump(g,n){const a=rel(g);P.bond[g]=cl((P.bond[g]||0)+n);const b=rel(g);if(b>a){Sound.found();$('#bNote').classList.add('new');await say(`${GUESTS[g].n}. 이제 ${REL[b]}${b==1?'이다.':'다.'}`)}}
+
 /* ── 한 손님 ── */
 async function enter(id){Object.assign(V,{guest:id,show:0,goal:1,gx:-50,trust:0,trustV:0,wary:0,mood:0,moodTo:0,bar:true});await wait(900)}
-async function leave(){V.goal=0;V.shake=false;await wait(700);V.guest=null;V.bar=false;V.wary=0;V.trust=0;line('')}
+async function leave(){V.goal=0;V.shake=V.dance=false;V.scene=null;await wait(700);V.guest=null;V.bar=false;V.wary=0;V.trust=0;line('')}
 async function serve(v,hard,type){const G0=GUESTS[v.g],name=v.name||G0.n;
  await say(v.order.slice(0,-1),name);line(v.order.at(-1),name);
  const b=await choose(Object.entries(BASES).map(([k,x])=>({t:x.n,d:x.d,v:k}))),right=v.base=='any'||b==v.base;
  if(right){V.trust=18;V.moodTo=.6}else if(!P.items.includes('label')){V.wary=20;V.moodTo=-.5;Sound.bulb()}
  line(right?'고개를 끄덕인다.':'병을 한 번 더 본다.');
- Object.assign(V,{shake:true,x:.5,y:0,tx:.5,ty:0,vx:0,vy:0,hint:!meta.taught});if(!meta.taught){line('셰이커를 잡고 흔든다.');meta.taught=true;saveMeta()}
- let asks=P.items.includes('ear')?2:1;
- const how=await new Promise(res=>{K={t:type||G0.t,name,hard,hand:[],ball:[],lv:0,since:0,still:0,run:0,moved:false,time:0,said:0,dir:0,peak:0,end(r){if(K.over)return;K.over=true;res(r)}};G.K=K;
-  choose([{t:'묻는다',keep(b){if(!asks)return;asks--;K.said=K.time+1.5;line(v.ask,name);V.trust=cl(V.trust+2);if(!asks)b.disabled=true}},{t:'따른다',off:true,ref:b=>K.pourBtn=b,keep(){K.end('part')}}])});
- K=null;V.shake=false;held=false;$('#opts').replaceChildren();
+ const how=await play({t:type||G0.t,name,hard,ask:v.ask,done:'따른다',first:meta.taught?'':'셰이커를 잡고 흔든다.'});meta.taught=true;saveMeta();
  if(how=='left'){line('손님이 일어선다.');V.moodTo=-1;Sound.no();await wait(1100);await leave();return{how,tip:0}}
  Sound.pour();line(how=='full'?'잔이 가득 찼다.':'잔을 채운다.');await wait(1000);V.wary=0;
  const tip=(how=='full'?12000:6000)+(right?3000:0);P.money+=tip;if(how=='full'&&!P.known.includes(v.g)&&TEMPER[G0.t])P.known.push(v.g);$('#cash').textContent=won(P.money);V.moodTo=how=='full'?.6:.2;return{how,tip}}
-async function visit(v,hard){await enter(v.g);const n=GUESTS[v.g].n,{how}=await serve(v,hard);if(how=='left')return;
+// 마우스로 직접 움직이는 부분. 술, 춤, 성인 장면이 모두 이것을 씁니다. 결과: full(끝까지), part(중간에 마침), left(상대가 멈춤)
+async function play({t,name,hard=0,ask,done,first,lines}){
+ Object.assign(V,{shake:true,x:.5,y:0,tx:.5,ty:0,vx:0,vy:0,lag:.5,lagv:0,lagy:0,lagyv:0,hint:!!first});if(first)line(first);
+ let asks=!ask?0:P.items.includes('ear')?2:1;
+ const how=await new Promise(res=>{K={t,name,hard,lines,hand:[],ball:[],lv:0,since:0,still:0,run:0,moved:false,time:0,said:0,dir:0,peak:0,end(r){if(K.over)return;K.over=true;res(r)}};G.K=K;
+  choose([...(ask?[{t:'묻는다',keep(b){if(!asks)return;asks--;K.said=K.time+1.5;line(ask,name);V.trust=cl(V.trust+2);if(!asks)b.disabled=true}}]:[]),{t:done,off:true,ref:b=>K.pourBtn=b,keep(){K.end('part')}}])});
+ K=null;V.shake=false;held=false;$('#opts').replaceChildren();return how}
+async function visit(v,hard){await enter(v.g);const n=GUESTS[v.g].n;if(rel(v.g))await say(BOND[v.g].greet[rel(v.g)-1],n);
+ const{how}=await serve(v,hard);if(how=='left'){await bump(v.g,-10);return}
  await say(v.talk,n);learn('facts',v.fact);if(how=='full')await say(v.full,n);
  for(;;){line(v.say,n);const c=await choose([{t:'넘어간다',v:0},{t:'짚는다',v:1}]);let ok=false;
   if(c){const f=await note(v.say);if(!f)continue;ok=v.lie===f;V.moodTo=ok?.1:-1;if(!ok)Sound.no();await say(ok?v.hit:v.miss,n)}
   else{ok=!v.lie;V.moodTo=ok?.8:0;await say(v.pass,n)}
-  if(ok){learn('clues',v.clue);await say(CLUES[v.clue])}break}
+  if(ok){learn('clues',v.clue);await say(CLUES[v.clue])}await bump(v.g,(how=='full'?30:15)+(ok?10:0));break}
  await leave()}
+
+/* ── 문 닫은 뒤 ── */
+async function afterhours(){const gs=Object.keys(BOND).filter(g=>rel(g)>0).sort((a,b)=>P.bond[b]-P.bond[a]);if(!gs.length)return;V.lamp=.35;line('간판을 껐다. 누구를 붙잡을까.');
+ const g=await choose([...gs.map(g=>({t:GUESTS[g].n,d:REL[rel(g)],v:g})),{t:'혼자 정리한다',v:null}]);if(!g){V.lamp=1;line('');return}
+ const n=GUESTS[g].n,lv=rel(g),B=BOND[g];await enter(g);V.lamp=.6;
+ if(lv<3)await say(B.after[lv-1],n);
+ else{await say(B.invite.slice(0,-1),n);line(B.invite.at(-1),n);const c=await choose([{t:'함께 있는다',v:1},{t:'오늘은 보낸다',v:0}]);if(!c){await say(B.bye,n);await leave();V.lamp=1;return}if(await scene(g)){await leave();V.lamp=1;return}}
+ V.dance=true;const how=await play({t:GUESTS[g].t,name:n,done:'여기까지',first:'손을 잡고 천천히 움직인다.'});V.dance=false;V.wary=0;
+ if(how=='left'){V.moodTo=-.6;Sound.no();await say('오늘은 이만 갈게.'.replace('갈게',{miran:'갈게요',jaeha:'갈게요',ian:'가겠습니다'}[g]||'갈게'),n);await bump(g,-8)}
+ else{V.moodTo=1;await say(how=='full'?'한참을 그러고 있었다.':'손을 놓았다. 아직 따뜻했다.');await bump(g,how=='full'?20:10)}
+ await leave();V.lamp=1}
+// 성인 장면을 꺼 두면 false를 돌려주고 춤으로 이어집니다.
+async function scene(g){if(!meta.adult)return false;const n=GUESTS[g].n;show(true);V.scene=g;V.dance=true;
+ const how=await play({t:GUESTS[g].t,name:n,done:'여기까지',first:'누른 채 움직인다.',lines:SCENES[g].lines});V.dance=false;
+ line(how=='left'?'손을 멈췄다. 서두르지 않기로 했다.':'창밖이 밝아 올 때까지 간판을 켜지 않았다.');await new Promise(r=>adv=r);V.scene=null;await bump(g,how=='left'?-5:10);return true}
 
 /* ── 밤 ── */
 function show(on){$('#hud').hidden=$('#corner').hidden=$('#talk').hidden=!on;$('#title').hidden=true}
@@ -120,12 +145,13 @@ async function story(){
   if(P.idx==0){V.train=1;Sound.train();await card(NIGHTS[P.night],[P.night?'비가 그치지 않는다.':'비가 온다. 막차가 막 떠났다.']);
    const heard=VISITS.slice(0,P.night).flat().flatMap(v=>v.fact).filter(f=>!P.facts.includes(f));if(heard.length){line('어제 놓친 이야기를 옆자리에서 흘려들었다.');learn('facts',heard);await say('어제 놓친 이야기를 옆자리에서 흘려들었다.')}}
   while(P.idx<vs.length){lab();save();await visit(vs[P.idx],P.night);P.idx++}
-  lab();save();if(P.night<4)await shop();P.night++;P.idx=0;if(P.night<5)save()}
+  lab();save();if(P.night<4)await shop();await afterhours();P.night++;P.idx=0;if(P.night<5)save()}
  P.night=5;save();await finale()}
 async function finale(){show(true);hud('막차가 떠난 뒤');let e=P.clues.length>=8?'open':P.clues.length>=5?'letter':'close';
  if(e=='open'){V.train=1;Sound.train();line('문이 열린다. 약속한 손님은 더 없는데.');await wait(1600);await enter('hanseo');const r=await serve(FINAL,1);if(r.how=='left')e='letter';else{await say(FINAL.talk,'한서');const c=await choose([{t:'다들 기다렸다고 말한다',v:1},{t:'잔을 하나 더 꺼낸다',v:2}]);await say(c==1?['…알아요. 노래 들었어요.']:['왼쪽 선반, 두 번째 병이요. 아직 거기 있네.'],'한서');await leave()}}
  if(!meta.ends.includes(e))meta.ends.push(e);saveMeta();store.set('run',null);show(false);
- await card(ENDINGS[e].n,[...ENDINGS[e].t,`알아낸 것 ${P.clues.length} / 10`]);location.reload()}
+ const near=Object.keys(BOND).filter(g=>rel(g)==3).sort((a,b)=>P.bond[b]-P.bond[a]).map(g=>BOND[g].end);
+ await card(ENDINGS[e].n,[...ENDINGS[e].t,...near.slice(0,2),`알아낸 것 ${P.clues.length} / 10`]);location.reload()}
 async function endless(){P=Object.assign(fresh(),{items:['ear']});show(true);let n=0,lost=0,prev='';const gs=['dokyung','miran','seonju','jaeha','ian'];
  while(lost<3){hud(`${n}잔  ${'○'.repeat(lost)}${'●'.repeat(3-lost)}`);let g;do g=rnd(gs);while(g==prev);prev=g;const base=rnd(Object.keys(BASES)),t=rnd(Object.keys(TEMPER));await enter(g);const r=await serve({g,base,order:[rnd(RANDOM_ORDER[base])],ask:RANDOM_HINT[t]},Math.min(6,n/4),t);if(r.how=='left')lost++;else{n++;await say(r.how=='full'?'잘 마셨어.':'…그래, 잘 마셨어.',GUESTS[g].n);await leave()}}
  const best=n>meta.best;if(best)meta.best=n;saveMeta();show(false);await card(`${n}잔`,[best?'가장 긴 밤이었다.':`가장 길었던 밤은 ${meta.best}잔.`]);location.reload()}

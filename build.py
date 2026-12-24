@@ -1,5 +1,5 @@
 """src/를 파일 하나로 합쳐 dist/index.html과 itch.io용 dist/makcha.zip을 만든다. 필요: pip install fonttools brotli"""
-import base64, io, pathlib, re, zipfile
+import base64, io, pathlib, re, shutil, zipfile
 from fontTools import subset
 from fontTools.ttLib import TTFont
 R = pathlib.Path(__file__).parent; S = R / "src"; D = R / "dist"; D.mkdir(exist_ok=True)
@@ -15,6 +15,7 @@ css = (S / "style.css").read_text("utf-8").replace("url(font.woff2)", "url(data:
 html = (S / "index.html").read_text("utf-8").replace('<link rel="stylesheet" href="style.css">', "<style>" + css + "</style>")
 html = re.sub(r'<script src="(.+?)"></script>', lambda m: "<script>\n" + (S / m[1]).read_text("utf-8") + "</script>", html)
 (D / "index.html").write_text(html, "utf-8")
+if (R / "art").exists(): shutil.copytree(R / "art", D / "art", dirs_exist_ok=True)
 with zipfile.ZipFile(D / "makcha.zip", "w", zipfile.ZIP_DEFLATED) as z:
     z.write(D / "index.html", "index.html")
     for p in (R / "art").glob("**/*") if (R / "art").exists() else []: z.write(p, p.relative_to(R))
