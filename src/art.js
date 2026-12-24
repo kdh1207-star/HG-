@@ -2,7 +2,7 @@
 const Art=(()=>{
 const C={ink:'#0b1a17',wall:'#1b4a3f',wall2:'#16403637',mid:'#2d6656',cream:'#eadfbe',red:'#cf4129',dark:'#102a24'};
 const cv=document.getElementById('scene'),g=cv.getContext('2d');const W=1280,H=720;let k=1,ox=0,oy=0,VL=0,VR=1280; // VL, VR: 실제로 보이는 왼쪽과 오른쪽 끝
-const SRC={city:'../assets/bar/city.webp',hall:'../assets/bar/hall.webp',bar:'../assets/bar/bar.webp'};
+const SRC={city:'../assets/bar/city.webp',hall:'../assets/bar/hall.webp',bar:'../assets/bar/bar.webp',bottles:'../assets/bar/bottles.webp'};
 let calm=false;const still=v=>{calm=v;Air.still(v)};
 function size(){const w=innerWidth,h=innerHeight,d=Math.min(2,devicePixelRatio||1),tall=w/h<1.15,B=document.body.classList;cv.width=w*d;cv.height=h*d;
  k=tall?Math.max(w/W,h*.55/560):Math.min(w/W,h/H);ox=(w-W*k)/2;oy=tall?0:(h-H*k)/2;VL=Math.max(0,-ox/k);VR=Math.min(W,(w-ox)/k);size.d=d;
@@ -99,13 +99,16 @@ const reach=()=>Math.min(250,(VR-VL)*.32);
 function glass(s){const y=514,x=Math.min(868,VR-50)+(s.scene?0:near(y)),f=s.trustV/100;g.fillStyle='#0005';el(x,y+2,36,8);if(f>.01){const h=78*f,w=23+7*f;g.fillStyle='#cf4129e0';poly(x-23,y-4,x-w,y-4-h,x+w,y-4-h,x+23,y-4);g.fillStyle='#ff8a6a66';el(x,y-4-h,w,3)}
  g.fillStyle='#ffffff12';poly(x-32,y-92,x-25,y,x+25,y,x+32,y-92);g.strokeStyle=C.cream;g.lineWidth=2.5;g.lineCap='round';path(`M${x-32} ${y-92}L${x-25} ${y}L${x+25} ${y}L${x+32} ${y-92}`,1);g.lineWidth=2;path(`M${x-38} ${y-43}l-9 0`,1);g.strokeStyle='#ffffff55';path(`M${x+22} ${y-80}L${x+18} ${y-14}`,1)}
 // 술병. 고를 차례가 되면 직접 누를 수 있습니다.
-const BOT=[['진','#6f9c8e',66],['럼','#a34a34',58],['위스키','#c08c42',70],['약초술','#4d6b43',56]];
-const botX=i=>VL>200?VL+30+i*46:72+i*64,botZ=()=>VL>200?.74:1;
-function bottles(s,t){BOT.forEach(([n,c,h],i)=>{const y=i%2?522:515,x=botX(i)+near(y),z=botZ(),on=s.pick&&s.hov==i;g.save();g.translate(x,y);g.scale(z,z);g.fillStyle='#0005';el(3,2,30,7);
-  if(s.pick){g.fillStyle=`rgba(255,214,140,${on?.55:.2+.1*Math.sin(t*3)})`;el(0,2,40,11)}g.translate(0,on?-7:0);
-  g.fillStyle=c;path(`M-23 0V${-h}Q-23 ${-h-16}-9 ${-h-24}V${-h-54}H9V${-h-24}Q23 ${-h-16} 23 ${-h}V0Z`);g.fillStyle='#ffffff2e';R(-18,-h+2,5,h-8);g.fillStyle='#0004';R(12,-h+2,11,h-2);g.strokeStyle='#120b08';g.lineWidth=2.5;path(`M-23 0V${-h}Q-23 ${-h-16}-9 ${-h-24}V${-h-54}H9V${-h-24}Q23 ${-h-16} 23 ${-h}V0Z`,1);
-  g.fillStyle='#1c120d';R(-11,-h-62,22,12);g.fillStyle='#e4d6b0';R(-22,-h*.74,44,30);g.fillStyle='#1a2723';g.font='15px Makcha,serif';g.textAlign='center';g.fillText(n,0,-h*.74+21);g.restore()})}
-function hitBottle(px,py){const x=(px-ox)/k,y=(py-oy)/k;for(let i=0;i<4;i++)if(Math.abs(x-botX(i)-near(518))<27*botZ()&&y>385&&y<530)return i;return-1}
+// 그림 한 장에 네 병이 같은 간격으로 들어 있습니다. 순서는 BASES와 같습니다: 진, 럼, 위스키, 약초술
+const BOT={w:251,h:665,k:.226,n:4};
+const botX=i=>VL>200?VL+32+i*47:70+i*63,botZ=()=>VL>200?.76:1;
+function bottles(s,t){const im=ready(SRC.bottles);if(!im)return;const w=BOT.w*BOT.k,h=BOT.h*BOT.k;for(let i=0;i<BOT.n;i++){const y=i%2?524:516,x=botX(i)+near(y),z=botZ(),on=s.pick&&s.hov==i,sx=i*BOT.w;g.save();g.translate(x,y);g.scale(z,z);
+  g.fillStyle='#0006';el(4,1,29,6.5);
+  if(s.pick){const q=g.createRadialGradient(0,0,4,0,0,46);q.addColorStop(0,`rgba(255,214,140,${on?.75:.3+.12*Math.sin(t*3)})`);q.addColorStop(1,'rgba(255,214,140,0)');g.save();g.scale(1,.3);g.fillStyle=q;R(-46,-46,92,92);g.restore()}
+  // 테이블에 옅게 비친 모습
+  g.save();g.beginPath();g.rect(-40,0,80,14);g.clip();g.globalAlpha=.16;g.scale(1,-1);g.drawImage(im,sx,0,BOT.w,BOT.h,-w/2,-h-1,w,h);g.restore();
+  g.translate(0,on?-7:0);g.drawImage(im,sx,0,BOT.w,BOT.h,-w/2,-h+1,w,h);g.restore()}}
+function hitBottle(px,py){const x=(px-ox)/k,y=(py-oy)/k;for(let i=0;i<BOT.n;i++)if(Math.abs(x-botX(i)-near(520))<29*botZ()&&y>370&&y<532)return i;return-1}
 // 성인 장면. SCENES에 넣은 그림을 마우스에 맞춰 움직입니다. 그림이 없으면 임시 도형을 그립니다.
 const ready=src=>{const i=img(src);return i.complete&&i.naturalWidth?i:null};
 function scene(s,t){const D=SCENES[s.scene],cx=W/2;g.fillStyle='#120f12';R(0,0,W,548);const f=Math.min(1,(VR-VL)/900);
