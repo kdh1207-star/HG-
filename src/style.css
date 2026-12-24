@@ -58,3 +58,5 @@ button:disabled{opacity:.45;cursor:default}
 #edit .props footer{flex-wrap:wrap;gap:8px 22px}
 #edit .hint{color:#b9b497;font-size:14px;margin:6px 0}#edit .gate{color:#7cc7ff;min-width:190px}
 #edit dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin-top:14px;font-size:15px}#edit dt{color:#d9b765;white-space:nowrap}#edit dd{color:#b9b497}
+#edit.easy .adv{display:none!important}#edit.easy .top button{font-size:18px}#edit .steps{padding:0;margin-top:20px}#edit .steps li{align-items:flex-start;gap:12px;padding:10px 6px;cursor:default;opacity:.6}#edit .steps li.now{opacity:1;background:#38251a}#edit .steps b{font-weight:400;font-size:24px;line-height:1.1;color:#d9b765}#edit .steps strong{font-weight:400;color:var(--cream)}#edit .steps p{font-size:14.5px;color:#b9b497}
+#edit .props label.big{display:block;margin:10px 0}#edit .props label.big span{display:block}#edit .sim button[style]{font-size:18px}
