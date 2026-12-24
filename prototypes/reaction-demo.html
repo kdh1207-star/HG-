@@ -1,0 +1,70 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반응 시스템 데모</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17151c;color:#eee8df;font:16px/1.5 system-ui,"Noto Sans KR",sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+#stage{position:relative;border-radius:10px;overflow:hidden;background:#221f2b}
+#v{display:block;width:100%;aspect-ratio:16/9}
+#face{position:absolute;right:12px;top:12px;width:24%;min-width:92px;border:2px solid #eee8df;border-radius:10px;background:#39324a}
+#line{min-height:58px;margin:10px 0;padding:14px 16px;background:#262230;border-radius:10px;font-size:18px}
+.g{display:grid;grid-template-columns:64px 1fr 40px;gap:10px;align-items:center;margin:6px 0}
+.b{height:12px;background:#322d3e;border-radius:6px;overflow:hidden}.b i{display:block;height:100%;width:0;transition:width .3s}
+#a i{background:#e9a86b}#w i{background:#7d9fd6}
+#btn{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0}
+button{font:inherit;padding:12px 4px;border:0;border-radius:8px;background:#3b3549;color:inherit;cursor:pointer}
+button:hover{background:#4b435d}button.on{background:#e9a86b;color:#1c1720}button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid #fff}small{color:#aaa2b3}
+@media(max-width:480px){#btn{grid-template-columns:repeat(3,1fr)}}
+</style></head><body><main>
+<div id="stage"><canvas id="v" width="960" height="540"></canvas><canvas id="face" width="200" height="200"></canvas></div>
+<div id="line" aria-live="polite"></div>
+<div class="g"><span>호감</span><div class="b" id="a"><i></i></div><span id="an">0</span></div>
+<div class="g"><span>경계심</span><div class="b" id="w"><i></i></div><span id="wn">0</span></div>
+<div id="btn"><button data-p="0">멈추기</button><button data-p="1">천천히</button><button data-p="2">보통</button><button data-p="3">빠르게</button><button id="talk">말 걸기</button></div>
+<button id="re" style="width:100%">새 상대로 다시</button>
+<p><small>공은 임시 그림입니다. 상대의 숨은 취향은 매번 바뀝니다. 표정과 대사를 보고 맞춰서 호감 100을 채우세요. 경계심이 100이 되면 실패합니다.</small></p>
+</main><script>
+const $=s=>document.querySelector(s),v=$('#v').getContext('2d'),f=$('#face').getContext('2d'),N=24;
+// 연속 이미지 3묶음(기본, 고조, 마무리). 실제 게임에서는 이 배열에 그림을 넣습니다.
+const clips=[['#6f86b8',150],['#c98a5a',240],['#d9636b',320]].map(([c,r])=>Array.from({length:N},(_,i)=>{
+  const k=document.createElement('canvas');k.width=960;k.height=540;const g=k.getContext('2d'),t=i/(N-1),e=t*t*(3-2*t),s=1+.25*Math.sin(Math.PI*t);
+  g.fillStyle='#221f2b';g.fillRect(0,0,960,540);g.fillStyle='#322d3e';g.fillRect(100,400,680,8);
+  g.fillStyle=c;g.beginPath();g.ellipse(200+e*r,330,68*s,68/s,0,0,7);g.fill();return k}));
+const types={
+ slow:{name:'느긋한 타입',good:['응, 이 정도가 딱 편해.','서두르지 않아서 좋네.'],bad:['잠깐, 너무 급해.','왜 이렇게 서둘러?'],hint:'"난 시간 많아. 넌 바빠?"'},
+ step:{name:'차근차근 타입',good:['그래, 이 흐름 좋다.','점점 마음에 드는데?'],bad:['아직 그럴 때 아니야.','순서가 있잖아.'],hint:'"뭐든 분위기가 무르익어야지."'},
+ vary:{name:'변덕쟁이 타입',good:['오, 이건 예상 못 했어.','지루할 틈이 없네.'],bad:['계속 똑같네…','슬슬 심심한데.'],hint:'"난 뻔한 게 제일 싫더라."'},
+ talk:{name:'대화가 먼저인 타입',good:['네 얘기 듣는 거 좋아.','응, 계속 말해줘.'],bad:['왜 말이 없어?','혼자 있는 기분이야.'],hint:'"조용하면 괜히 불안해져."'}};
+let S,last=0,acc=0,lastKey='';
+const rnd=a=>a[Math.random()*a.length|0],cl=x=>Math.max(0,Math.min(100,x)),say=t=>$('#line').textContent=t;
+function reset(k){S={k:k||rnd(Object.keys(types)),p:0,fps:0,pos:0,dir:1,clip:0,a:0,w:0,t:0,ch:0,tk:0,mood:'기본',shake:0,end:0,said:-9};say('상대가 당신을 보고 있다. 속도를 골라 시작하세요.');ui()}
+function judge(){const{k,p,t,ch,tk,a}=S,d=t-ch;if(!p)return 0;
+ if(k=='slow')return p==1?1:p==2?0:-1;
+ if(k=='step'){const g=a<35?1:a<70?2:3;return p==g?1:p>g?-1:0}
+ if(k=='vary')return d<6?1:d<10?0:-1;
+ return t-tk<8?1:t-tk<13?0:-1}
+function tick(){if(S.end)return;S.t++;const r=judge(),T=types[S.k];
+ if(!S.p){S.w=cl(S.w-6);S.a=cl(S.a-1);S.mood='기본'}
+ else if(r>0){S.a=cl(S.a+4);S.w=cl(S.w-2);S.mood=S.a>70?'들뜸':'기쁨'}
+ else if(r<0){S.w=cl(S.w+7);S.mood=S.w>60?'화남':'불편'}else{S.a=cl(S.a+1);S.mood='기본'}
+ if(r&&S.p&&S.t-S.said>=4){S.said=S.t;say(rnd(r>0?T.good:T.bad))}
+ if(S.a>=100){S.end=1;S.mood='들뜸';say(`성공! 상대는 "${T.name}"이었습니다.`)}
+ if(S.w>=100){S.end=-1;S.mood='화남';say(`실패. 상대는 "${T.name}"이었습니다.`)}ui()}
+function pace(p){if(S.end||p==S.p)return;if(S.k=='step'&&p-S.p>1){S.w=cl(S.w+20);S.shake=1;S.mood='놀람';say('앗, 갑자기?!');S.said=S.t}S.p=p;S.ch=S.t;ui()}
+function talk(){if(S.end||S.t-S.tk<4&&S.t>4)return;S.tk=S.t;S.a=cl(S.a+2);say(types[S.k].hint);S.said=S.t;ui()}
+function ui(){$('#a i').style.width=S.a+'%';$('#w i').style.width=S.w+'%';$('#an').textContent=S.a;$('#wn').textContent=S.w;
+ document.querySelectorAll('[data-p]').forEach(b=>{b.classList.toggle('on',+b.dataset.p==S.p);b.disabled=!!S.end});$('#talk').disabled=!!S.end}
+function face(){const m=S.mood;if(m==lastKey)return;lastKey=m;f.clearRect(0,0,200,200);f.fillStyle='#f0d2b8';f.beginPath();f.arc(100,105,72,0,7);f.fill();f.strokeStyle=f.fillStyle='#2a2330';f.lineWidth=6;f.lineCap='round';
+ const ln=(...p)=>{f.beginPath();f.moveTo(p[0],p[1]);f.lineTo(p[2],p[3]);f.stroke()},arc=(x,y,r,a,b)=>{f.beginPath();f.arc(x,y,r,a,b);f.stroke()},dot=r=>[72,128].forEach(x=>{f.beginPath();f.arc(x,98,r,0,7);f.fill()});
+ if(m=='들뜸'){arc(72,102,11,Math.PI,0);arc(128,102,11,Math.PI,0)}else dot(m=='놀람'?11:7);
+ if(m=='화남'){ln(56,76,84,86);ln(144,76,116,86)}if(m=='불편'){ln(58,84,84,76);ln(142,84,116,76)}
+ if(m=='놀람')arc(100,140,11,0,7);else if(m=='기쁨'||m=='들뜸')arc(100,122,24,.3,Math.PI-.3);else if(m=='기본')ln(84,140,116,140);else arc(100,158,22,Math.PI+.4,-.4);
+ if(m=='기쁨'||m=='들뜸'){f.fillStyle='#e9838088';[56,144].forEach(x=>{f.beginPath();f.arc(x,122,12,0,7);f.fill()})}
+ f.fillStyle='#eee8df';f.font='20px sans-serif';f.textAlign='center';f.fillText(m,100,26)}
+function loop(n){const dt=Math.min(.1,(n-last)/1000||0);last=n;acc+=dt;if(acc>=1){acc--;tick()}
+ const go=S.end<0?0:[0,14,28,52][S.p];S.fps+=(go-S.fps)*Math.min(1,dt*4);S.pos+=S.dir*S.fps*dt;
+ if(S.pos>=N-1){S.pos=N-1;S.dir=-1}if(S.pos<=0){S.pos=0;S.dir=1;S.clip=S.a<35?0:S.a<70?1:2} // 모든 묶음이 같은 자세(0번)에서 시작하므로 여기서만 바꿉니다.
+ S.shake=Math.max(0,S.shake-dt*2);const q=S.shake*14,z=1+S.a/900;
+ v.setTransform(z,0,0,z,-(z-1)*480+(Math.random()-.5)*q,-(z-1)*270+(Math.random()-.5)*q);v.drawImage(clips[S.clip][Math.round(S.pos)],0,0);v.setTransform(1,0,0,1,0,0);
+ if(S.w>40){v.fillStyle=`rgba(40,60,120,${(S.w-40)/200})`;v.fillRect(0,0,960,540)}face();requestAnimationFrame(loop)}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>pace(+b.dataset.p));$('#talk').onclick=talk;$('#re').onclick=()=>reset();reset();requestAnimationFrame(loop);
+</script></body></html>
