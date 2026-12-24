@@ -57,3 +57,4 @@ button:disabled{opacity:.45;cursor:default}
 #edit .sim .tip{color:#d9b765;flex-basis:52%;flex-grow:1}#edit .top,#edit .two{display:flex;gap:20px;margin-bottom:8px}#edit .go:not(:disabled){color:#ffd98c;border-bottom:2px solid #ffd98c}
 #edit .props footer{flex-wrap:wrap;gap:8px 22px}
 #edit .hint{color:#b9b497;font-size:14px;margin:6px 0}#edit .gate{color:#7cc7ff;min-width:190px}
+#edit dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin-top:14px;font-size:15px}#edit dt{color:#d9b765;white-space:nowrap}#edit dd{color:#b9b497}
