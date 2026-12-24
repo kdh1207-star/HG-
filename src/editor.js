@@ -217,7 +217,11 @@ function props(){handDraw();if(easy){plain();return}const l=cur(),P=ui.props;if(
   H('다른 조각과'),pickOne(l,'up','붙이기',[['','혼자 움직임'],...others.filter(q=>!kin.has(q.id)).map(q=>[q.id,q.name+'에 붙임'])]),pickOne(l,'clip','가리기',[['','가리지 않음'],...others.map(q=>[q.id,q.name])]),
   ...(l.clip?[pickOne({m:l.out?'1':'0'},'m','가리는 방식',[['0','그 조각 안에서만 보임'],['1','그 조각과 겹치면 숨음']],v=>l.out=v=='1')]:[]),
   el('footer',{},B('그림 갈아끼우기',()=>swap(l)),B('똑같이 하나 더',()=>paste(l)),B('지우기',kill)))}
-const swap=l=>choose(async fs=>{const f=pics(fs)[0];if(!f)return;try{const q=await piece(f);mark();const[w0,h0]=S.size(l);l.imgs=[q.src];l.cut=null;l.soft=null;l.tall=1;const i=S.img(q.src);l.w=Math.max(w0,h0)*(i.naturalWidth>=i.naturalHeight?1:i.naturalWidth/i.naturalHeight);if(l.name.startsWith('임시 상자'))l.name=q.name;changed();list();props();say('바꿨습니다. 자리와 움직임은 그대로입니다.')}catch(e){say('읽지 못했습니다: '+e.message,true)}},{multiple:false});
+// 그림만 바꾸기. 같은 크기의 그림판에서 나온 그림이면 자리, 핀, 출렁임, 입구를 그림판 기준으로 그대로 옮깁니다.
+const swap=l=>choose(async fs=>{const f=pics(fs)[0];if(!f)return;try{const q=await piece(f),same=l.cut&&q.W==l.cut[0]&&q.H==l.cut[1];mark();
+  if(same){const o=l.cut.slice(2),n=q.box,M=(u,v)=>[(u*o[2]+o[0]-n[0])/n[2],(v*o[3]+o[1]-n[1])/n[3]],set={w:l.w*n[2]/o[2],cut:[q.W,q.H,...n],soft:S.crop(l.soft,[(n[0]-o[0])/o[2],(n[1]-o[1])/o[3],(n[0]+n[2]-o[0])/o[2],(n[1]+n[3]-o[1])/o[3]]),pins:l.pins&&l.pins.map(a=>{const[u,v]=M(a.u,a.v);return{...a,u,v,r:a.r*o[3]/n[3]}})};[set.px,set.py]=M(l.px,l.py);[set.tx,set.ty]=M(l.tx,l.ty);for(const k of pack.layers)if(k.to==l.id){[k.ex,k.ey]=M(k.ex,k.ey);if(k.mouth)k.mouth=k.mouth.map(p=>M(...p))}Object.assign(l,set)}
+  else{const[w0,h0]=S.size(l),i=S.img(q.src);l.cut=[q.W,q.H,...q.box];l.tall=1;l.w=Math.max(w0,h0)*(i.naturalWidth>=i.naturalHeight?1:i.naturalWidth/i.naturalHeight)}
+  l.imgs=[q.src];if(l.name.startsWith('임시 상자'))l.name=q.name;changed();list();props();say(same?'그림만 바꿨습니다. 핀과 움직임은 그대로입니다.':'그림판 크기가 달라 핀이 조금 어긋날 수 있습니다.')}catch(e){say('읽지 못했습니다: '+e.message,true)}},{multiple:false});
 // 진짜 그림이 오기 전에 쓰는 빨간 네모. 마우스를 그대로 따라다닙니다.
 async function boxIn(){const[c,x]=paper(260,90);x.fillStyle='#d5382c';x.fillRect(0,0,260,90);x.lineWidth=6;x.strokeStyle='#5e120c';x.strokeRect(3,3,254,84);const u=c.toDataURL();await S.img(u).decode();mark();const l=S.fresh({name:'임시 상자',imgs:[u],w:260,mx:250,my:250});pack.layers.push(l);sel=l.id;changed();mode('lay');list();props();if(handy()){hand('lay');fitView()}say(handy()?'움직이기에서 끌어 보세요. 나중에 바꾸기로 진짜 그림을 넣습니다.':'움직여 보기에서 끌어 보세요. 나중에 그림 갈아끼우기로 바꿉니다.')}
 // 처음 걸 때 끝점, 입구, 방향을 짐작해 둡니다.
