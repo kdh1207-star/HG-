@@ -42,4 +42,4 @@ button:disabled{opacity:.45;cursor:default}
 #sheet label{display:flex;gap:16px;align-items:center;padding:8px 0}#sheet label span{width:7em}#sheet input{flex:1;accent-color:#9d2b18}
 #sheet footer{margin-top:22px}
 @media(max-width:560px){#sheet{padding:22px 20px}}
-@media(prefers-reduced-motion:reduce){#card p{animation:none}}
+

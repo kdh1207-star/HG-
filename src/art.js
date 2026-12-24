@@ -3,7 +3,7 @@ const Art=(()=>{
 const C={ink:'#0b1a17',wall:'#1b4a3f',wall2:'#16403637',mid:'#2d6656',cream:'#eadfbe',red:'#cf4129',dark:'#102a24'};
 const cv=document.getElementById('scene'),g=cv.getContext('2d');const W=1280,H=720;let k=1,ox=0,oy=0,VL=0,VR=1280; // VL, VR: 실제로 보이는 왼쪽과 오른쪽 끝
 const SRC={city:'../assets/bar/city.webp',hall:'../assets/bar/hall.webp',bar:'../assets/bar/bar.webp'};
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let calm=false;const still=v=>{calm=v;Air.still(v)};
 function size(){const w=innerWidth,h=innerHeight,d=Math.min(2,devicePixelRatio||1),tall=w/h<1.15,B=document.body.classList;cv.width=w*d;cv.height=h*d;
  k=tall?Math.max(w/W,h*.55/560):Math.min(w/W,h/H);ox=(w-W*k)/2;oy=tall?0:(h-H*k)/2;VL=Math.max(0,-ox/k);VR=Math.min(W,(w-ox)/k);size.d=d;
  B.toggle('tall',tall);B.toggle('small',!tall&&k<.65);for(const[n,v]of[['--k',k],['--ox',ox+'px'],['--oy',oy+'px']])document.documentElement.style.setProperty(n,v)}
@@ -75,7 +75,7 @@ function scene(s,t){const D=SCENES[s.scene],cx=W/2;g.fillStyle='#120f12';R(0,0,W
  glass(s);if(s.wary>0){g.fillStyle=`rgba(30,50,90,${s.wary/260})`;R(0,0,W,548)}if(s.hint)arrows(cx,300)}
 /* 홀의 깊이. fx 0: 원본, 1: 어둡게만, 2: 깊이 연출
    멀수록 어둡고 흐리고 푸르게, 시선이 움직이면 가까운 것일수록 많이 밀립니다. */
-const D={fx:2,p:0,city:2,wall:5,guest:13};
+const D={fx:2,p:0,city:3,wall:8,guest:14};
 const near=y=>-D.p*(14+Math.max(0,Math.min(1,(y-430)/110))*13); // 테이블 위의 밀림. 먼 끝 14, 눈앞 27
 const BX=(x,o=0)=>640+(x-1000)*.66+o,BY=y=>y*.565-8; // 배경 그림(2000x1125)을 화면 좌표로. 바닥이 테이블 너머로 보이게 세로를 조금 눌렀습니다.
 let far=null;function farHall(im){if(far)return far;const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');if('filter'in x)x.filter='blur(1.6px) saturate(.92) brightness(.92)';x.drawImage(im,0,0);if('filter'in x)x.filter='none';
@@ -116,4 +116,4 @@ function draw(s){D.p=D.fx>1&&!calm?s.px:0;const t=calm?0:s.t,L=s.lampV,cx=W/2,ci
  g.restore()}
 // 화면 좌표를 셰이커 좌표(0~1)로
 function toShaker(px,py,big){const x=(px-ox)/k,y=(py-oy)/k;return[(x-W/2)/(2*reach())+.5,big?(410-y)/250:(462-y)/110]}
-return{D,draw,toShaker,guest,hitBottle}})();
+return{D,still,draw,toShaker,guest,hitBottle}})();

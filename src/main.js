@@ -3,7 +3,7 @@ const $=q=>document.querySelector(q),KEY='makcha-1',rnd=a=>a[Math.random()*a.len
 const G={speed:1};window.__makcha=G;
 let mem={};const store={get(k){try{return JSON.parse(localStorage.getItem(KEY+k))}catch{return mem[k]??null}},set(k,v){mem[k]=v;try{localStorage.setItem(KEY+k,JSON.stringify(v))}catch{}}};
 const fresh=()=>({night:0,idx:0,money:0,facts:[],clues:[],items:[],known:[],bond:{}});
-let P=fresh(),meta=Object.assign({ends:[],best:0,vol:.6,fast:false,taught:false,adult:false},store.get('meta')||{});
+let P=fresh(),meta=Object.assign({ends:[],best:0,vol:.6,fast:false,taught:false,adult:false,still:false},store.get('meta')||{});
 const saveMeta=()=>store.set('meta',meta),save=()=>store.set('run',P);
 
 // 화면 상태. art.js가 매 프레임 읽습니다.
@@ -42,12 +42,13 @@ G.step=step;
 
 /* ── 화면 순환 ── */
 addEventListener('pointermove',e=>{if(e.pointerType!='touch'&&!V.shake)V.mx=(e.clientX/innerWidth-.5)*2});
+const noMouse=matchMedia('(hover:none)').matches; // 휴대폰은 마우스가 없으니 천천히 저절로 움직입니다.
 let last=0,pa=0,ba=0;const keys=new Set();
 function frame(n){const dt=Math.min(.1,(n-last)/1000||0);last=n;V.t+=dt;const paused=!$('#page').hidden;
  if(!paused&&!G.manual){pa+=dt;while(pa>=1/60){pa-=1/60;if(V.shake&&keys.size){V.tx=cl(V.tx+((keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0))*.028,0,1);V.ty=cl(V.ty+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0))*.028,0,1)}step()}ba+=dt;if(ba>=.5){ba-=.5;beat()}}
  const e=(a,b,r)=>a+(b-a)*Math.min(1,dt*r);V.show=e(V.show,V.goal,3.2);V.gx=e(V.gx,0,2.6);V.mood=e(V.mood,V.moodTo,6);V.trustV=e(V.trustV,V.trust,5);
  V.lean=e(V.lean,V.shake?(V.x-.5)*(V.dance?2.4:1.2):0,V.dance?12:4);V.lx=e(V.lx,V.shake?(V.x-.5)*2:Math.sin(V.t*.4)*.3,8);V.ly=e(V.ly,V.shake?1-V.y*.8:0,8);if(V.train>0)V.train=Math.max(0,V.train-dt/6);
- V.lampV=e(V.lampV,V.lamp,1.8);if(!V.shake)V.px=e(V.px,V.mx*.7+Math.sin(V.t*.35)*.12,1.4);V.focus=e(V.focus,V.shake?1:0,2.2);/* 손으로 움직이는 동안 배경은 멈춥니다. */V.title=!$('#title').hidden;stat();V.own.silver=P.items.includes('silver');Art.draw(V);requestAnimationFrame(frame)}
+ V.lampV=e(V.lampV,V.lamp,1.8);if(!V.shake)V.px=e(V.px,V.mx+Math.sin(V.t*.35)*(noMouse?.7:.1),1.8);V.focus=e(V.focus,V.shake?1:0,2.2);/* 손으로 움직이는 동안 배경은 멈춥니다. */V.title=!$('#title').hidden;stat();V.own.silver=P.items.includes('silver');Art.draw(V);requestAnimationFrame(frame)}
 // 테이블 아래 왼쪽 칸
 let sk='';function stat(){const g=V.goal?V.guest:null,b=g?P.bond[g]||0:0,off=Math.floor(V.wary/20),key=[g,b,off].join();if(key==sk)return;sk=key;$('#stat').classList.toggle('none',!g||!BOND[g]);$('#gname').textContent=g?GUESTS[g].n:'';$('#grel').textContent=g&&BOND[g]?REL[rel(g)]:'';$('#aff').style.width=b+'%';[...$('#lamps').children].forEach((x,i)=>x.classList.toggle('x',i>=5-off))}
 const cv=$('#scene');const aim=e=>{const[a,b]=Art.toShaker(e.clientX,e.clientY,V.dance);V.tx=cl(a,0,1);V.ty=cl(b,0,1)};
@@ -85,6 +86,7 @@ function note(pick){return page((s,close)=>{const h=(t,items,cls)=>{if(!items.le
  const f=mk('footer');f.append(btn(pick?'그만둔다':'덮는다',()=>close(null)));s.append(f)})}
 function settings(){return page((s,close)=>{const l=mk('label'),r=mk('input');r.type='range';r.min=0;r.max=1;r.step=.05;r.value=meta.vol;r.oninput=()=>{meta.vol=+r.value;Sound.set(meta.vol);saveMeta()};l.append(mk('span','소리'),r);
  const q=btn('',()=>{meta.fast=!meta.fast;saveMeta();lab()}),lab=()=>q.textContent=meta.fast?'글자를 한 번에 띄움':'글자를 천천히 띄움';lab();s.append(l,q);
+ const mo=btn('',()=>{meta.still=!meta.still;Art.still(meta.still);saveMeta();ml()}),ml=()=>mo.textContent=meta.still?'화면 움직임 꺼짐':'화면 움직임 켜짐';ml();s.append(mo);
  const ad=btn('',()=>{if(meta.adult){meta.adult=false;saveMeta();al();return}close();page((s2,c2)=>{s2.append(mk('p','성인 장면은 만 19세 이상만 볼 수 있다.'));const ft=mk('footer');ft.append(btn('만 19세 이상이다',()=>{meta.adult=true;saveMeta();c2()}),btn('아니다',()=>c2()));s2.append(ft)})}),al=()=>ad.textContent=meta.adult?'성인 장면 켜짐':'성인 장면 꺼짐';al();s.append(ad);
  if(document.fullscreenEnabled)s.append(btn('전체 화면',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})));
  const f=mk('footer');f.append(btn('닫는다',()=>close()));if($('#title').hidden){f.append(btn('처음 화면으로',()=>location.reload()));s.append(mk('h3','손님이 떠날 때마다 저장된다.'))}s.append(f)})}
@@ -165,5 +167,5 @@ function title(){const r=store.get('run'),m=$('#menu'),go=f=>()=>{$('#title').hi
  items.push(btn(r?'새로 시작':'문을 연다',()=>{const f=go(()=>{P=fresh();save();story()});if(!r)return f();page((s,close)=>{s.append(mk('p','지금까지의 기록이 지워진다.'));const ft=mk('footer');ft.append(btn('지우고 시작한다',()=>{close();f()}),btn('그만둔다',()=>close()));s.append(ft)})}));
  if(meta.ends.length)items.push(btn('끝없는 밤',go(endless)));items.push(btn('설정',()=>settings()));m.replaceChildren(...items);
  if(meta.ends.length){const p=mk('p',`본 결말 ${meta.ends.map(e=>ENDINGS[e].n).join(', ')} (${meta.ends.length}/3)`);p.style.cssText='width:100%;font-size:16px;color:var(--dim)';m.append(p)}}
-G.P=()=>P;G.meta=meta;Sound.set(meta.vol);title();requestAnimationFrame(frame);
+G.P=()=>P;G.meta=meta;Sound.set(meta.vol);Art.still(meta.still);title();requestAnimationFrame(frame);
 })();
