@@ -44,7 +44,7 @@ function guest(s,t){const id=s.guest;if(!id||s.show<=.01)return;const m=s.mood,b
  g.save();g.globalAlpha=s.show;const z=1.12-back*.2+s.trust/1500;g.translate(W/2+s.gx+(s.dance?(s.x-.5)*reach()*1.1:lean*16),254+(s.dance?30-s.y*60:0)+(1-s.show)*18+(calm?0:Math.sin(t*1.5)*2)+back*14);g.scale(z,z);
  const a=GUESTS[id].art;if(a){const im=img(m>.3&&a.좋음||m<-.3&&a.싫음||a.기본);if(im.complete&&im.naturalWidth){const h=440,w=h*im.naturalWidth/im.naturalHeight;g.drawImage(im,-w/2,-110,w,h)}g.restore();return}
  g.save();g.rotate((s.dance&&!calm?(s.lag-.5)*2.4:lean)*.05);if(BACK[id])BACK[id]();g.restore();BODY[id]();g.save();g.rotate(lean*.05);faceOf(id,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[id]();g.restore();g.restore()}
-function shaker(s){const on=s.shake,x=on?W/2+(s.x-.5)*2*reach():Math.min(752,VR-150),y=(on?462:474)-(on?s.y*110:0),tilt=!on?0:calm?0:Math.max(-.6,Math.min(.6,s.vx*.13));if(!on){g.fillStyle='#0005';el(x,y+52,34,8)}g.save();g.translate(x,y);g.rotate(tilt);g.scale(on?.95:.8,on?.95:.8);
+function shaker(s){const on=s.shake,x=on?W/2+(s.x-.5)*2*reach():Math.min(752,VR-150),y=(on?462:474)-(on?s.y*110:0),tilt=!on?0:calm?0:Math.max(-.6,Math.min(.6,s.vx*.13));if(!on){g.fillStyle='#0005';el(x,y+52,34,8)}else{const u=Math.max(0,s.y),r=1+u*.7;g.fillStyle=`rgba(8,4,2,${.42-u*.26})`;el(x+tilt*30,521,36*r,8*r)}g.save();g.translate(x,y);g.rotate(tilt);g.scale(on?.95:.8,on?.95:.8);
  const st=s.own.silver;g.fillStyle=st?'#d9dccf':'#a7ab98';path('M-29-34L-23 66Q0 74 23 66L29-34Z');g.fillStyle=st?'#eef0e4':'#c2c5b2';path('M-29-38L-21-78Q0-90 21-78L29-38Z');R(-13,-104,26,20);g.fillStyle='#0b1a1755';path('M8-34L8 70Q18 69 23 66L29-34Z');g.fillStyle=C.ink;R(-30,-39,60,4);
  g.restore();
  if(s.hint)arrows(x,y,62,s.t)}
@@ -98,6 +98,8 @@ function draw(s){const t=calm?0:s.t,L=s.lampV,cx=W/2,city=ready(SRC.city),hall=r
  g.setTransform(1,0,0,1,0,0);g.fillStyle='#0c0806';g.fillRect(0,0,cv.width,cv.height);const d=size.d;g.setTransform(k*d,0,0,k*d,ox*d,oy*d);g.save();g.beginPath();g.rect(0,0,W,H);g.clip();
  if(s.scene)scene(s,s.t);else{
  back(s,t,city,hall);
+ // 흔드는 동안에는 뒤쪽만 살짝 가라앉혀 손과 손님이 앞으로 나오게 합니다.
+ if(s.focus>.01){g.fillStyle=`rgba(4,8,14,${.24*s.focus})`;R(0,0,W,432)}
  // 손님이 예민해지면 푸르게 식고, 간판을 끄면 어두워집니다.
  if(s.wary>0){g.fillStyle=`rgba(10,26,58,${s.wary/230})`;R(0,0,W,430)}if(L<.99){g.fillStyle=`rgba(5,8,14,${(1-L)*.8})`;R(0,0,W,430)}
  if(D.fx>1&&s.show>.01){const x=cx+s.gx+(s.dance?(s.x-.5)*reach():s.lean*14)-s.px*10,q=g.createRadialGradient(x,300,40,x,300,250);q.addColorStop(0,`rgba(3,8,12,${.5*s.show})`);q.addColorStop(1,'rgba(3,8,12,0)');g.fillStyle=q;R(0,40,W,392)}

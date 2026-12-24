@@ -7,7 +7,7 @@ let P=fresh(),meta=Object.assign({ends:[],best:0,vol:.6,fast:false,taught:false,
 const saveMeta=()=>store.set('meta',meta),save=()=>store.set('run',P);
 
 // 화면 상태. art.js가 매 프레임 읽습니다.
-const V={t:0,guest:null,show:0,goal:0,gx:0,mood:0,moodTo:0,lean:0,lx:0,ly:0,talking:false,trust:0,trustV:0,wary:0,x:.5,y:0,vx:0,vy:0,tx:.5,ty:0,shake:false,bar:false,hint:false,train:0,fade:0,lamp:1,own:{},dance:false,scene:null,lampV:1,px:0,mx:0,pick:false,hov:-1,lag:.5,lagv:0,lagy:0,lagyv:0};G.V=V;
+const V={t:0,guest:null,show:0,goal:0,gx:0,mood:0,moodTo:0,lean:0,lx:0,ly:0,talking:false,trust:0,trustV:0,wary:0,x:.5,y:0,vx:0,vy:0,tx:.5,ty:0,shake:false,bar:false,hint:false,train:0,fade:0,lamp:1,own:{},dance:false,scene:null,lampV:1,px:0,mx:0,focus:0,pick:false,hov:-1,lag:.5,lagv:0,lagy:0,lagyv:0};G.V=V;
 
 /* ── 셰이커 판정 ── */
 let K=null,held=false;
@@ -41,13 +41,13 @@ function step(){ // 초당 60번
 G.step=step;
 
 /* ── 화면 순환 ── */
-addEventListener('pointermove',e=>{if(e.pointerType!='touch')V.mx=(e.clientX/innerWidth-.5)*2});
+addEventListener('pointermove',e=>{if(e.pointerType!='touch'&&!V.shake)V.mx=(e.clientX/innerWidth-.5)*2});
 let last=0,pa=0,ba=0;const keys=new Set();
 function frame(n){const dt=Math.min(.1,(n-last)/1000||0);last=n;V.t+=dt;const paused=!$('#page').hidden;
  if(!paused&&!G.manual){pa+=dt;while(pa>=1/60){pa-=1/60;if(V.shake&&keys.size){V.tx=cl(V.tx+((keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0))*.028,0,1);V.ty=cl(V.ty+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0))*.028,0,1)}step()}ba+=dt;if(ba>=.5){ba-=.5;beat()}}
  const e=(a,b,r)=>a+(b-a)*Math.min(1,dt*r);V.show=e(V.show,V.goal,3.2);V.gx=e(V.gx,0,2.6);V.mood=e(V.mood,V.moodTo,6);V.trustV=e(V.trustV,V.trust,5);
  V.lean=e(V.lean,V.shake?(V.x-.5)*(V.dance?2.4:1.2):0,V.dance?12:4);V.lx=e(V.lx,V.shake?(V.x-.5)*2:Math.sin(V.t*.4)*.3,8);V.ly=e(V.ly,V.shake?1-V.y*.8:0,8);if(V.train>0)V.train=Math.max(0,V.train-dt/6);
- V.lampV=e(V.lampV,V.lamp,1.8);V.px=e(V.px,V.shake?(V.x-.5)*1.6:V.mx+Math.sin(V.t*.35)*.12,3);V.title=!$('#title').hidden;stat();V.own.silver=P.items.includes('silver');Art.draw(V);requestAnimationFrame(frame)}
+ V.lampV=e(V.lampV,V.lamp,1.8);if(!V.shake)V.px=e(V.px,V.mx*.7+Math.sin(V.t*.35)*.12,1.4);V.focus=e(V.focus,V.shake?1:0,2.2);/* 손으로 움직이는 동안 배경은 멈춥니다. */V.title=!$('#title').hidden;stat();V.own.silver=P.items.includes('silver');Art.draw(V);requestAnimationFrame(frame)}
 // 테이블 아래 왼쪽 칸
 let sk='';function stat(){const g=V.goal?V.guest:null,b=g?P.bond[g]||0:0,off=Math.floor(V.wary/20),key=[g,b,off].join();if(key==sk)return;sk=key;$('#stat').classList.toggle('none',!g||!BOND[g]);$('#gname').textContent=g?GUESTS[g].n:'';$('#grel').textContent=g&&BOND[g]?REL[rel(g)]:'';$('#aff').style.width=b+'%';[...$('#lamps').children].forEach((x,i)=>x.classList.toggle('x',i>=5-off))}
 const cv=$('#scene');const aim=e=>{const[a,b]=Art.toShaker(e.clientX,e.clientY,V.dance);V.tx=cl(a,0,1);V.ty=cl(b,0,1)};
