@@ -11,7 +11,6 @@ addEventListener('resize',size);size();
 const el=(x,y,a,b,r=0)=>{g.beginPath();g.ellipse(x,y,a,b,r,0,7);g.fill()},
  poly=(...p)=>{g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()},
  path=(d,s)=>{const p=new Path2D(d);s?g.stroke(p):g.fill(p)},R=(x,y,w,h)=>g.fillRect(x,y,w,h);
-const drops=Array.from({length:46},(_,i)=>[(i*.618)%1,(i*.377)%1,.6+(i%5)*.12]);
 const imgs={};function img(src){if(!imgs[src]){imgs[src]=new Image();imgs[src].src=src}return imgs[src]}
 
 // 옷과 몸
@@ -83,11 +82,9 @@ let far=null;function farHall(im){if(far)return far;const c=document.createEleme
  x.globalCompositeOperation='source-atop';let q=x.createRadialGradient(1000,330,150,1000,400,1080);q.addColorStop(0,'rgba(8,14,24,0)');q.addColorStop(.45,'rgba(8,14,24,.26)');q.addColorStop(1,'rgba(4,7,14,.72)');x.fillStyle=q;x.fillRect(0,0,2000,1125);
  q=x.createLinearGradient(0,0,0,230);q.addColorStop(0,'rgba(3,6,12,.5)');q.addColorStop(1,'rgba(3,6,12,0)');x.fillStyle=q;x.fillRect(0,0,2000,230);
  q=x.createLinearGradient(0,640,0,790);q.addColorStop(0,'rgba(3,6,10,0)');q.addColorStop(1,'rgba(3,6,10,.45)');x.fillStyle=q;x.fillRect(0,640,2000,485);return far=c}
-const motes=Array.from({length:26},(_,i)=>[(i*.618)%1,(i*.414)%1,.3+(i%4)*.22]);
 function back(s,t,city,hall){const f=D.fx,p=f>1?s.px:0,wall=-p*10,sky=-p*26,L=BX(110,wall),T=BY(108),w=BX(706,wall)-L,h=BY(462)-T;
- g.save();g.beginPath();g.rect(L,T,w,h);g.clip();g.fillStyle='#0a1218';R(L,T,w,h);if(city)g.drawImage(city,L-34+sky-wall+Math.sin(t*.12)*3,T-24,w+68,(w+68)*.5625);
- if(s.train>0){const x=L+w+20-(1-s.train)*1150+(sky-wall)*.6,y=T+h*.66;g.fillStyle='#05090a';R(x,y,660,28);g.fillStyle='#ffd98c';for(let i=0;i<20;i++)R(x+10+i*32,y+7,21,10);g.fillStyle='#ffd98c22';R(x,y+28,660,26)}
- g.strokeStyle='#cfe0e055';g.lineWidth=1.2;g.beginPath();drops.forEach(([a,b,v])=>{const y=T-20+((b+t*v*1.5)%1)*(h+30),x=L+a*w;g.moveTo(x,y);g.lineTo(x-4,y+17)});g.stroke();
+ g.save();g.beginPath();g.rect(L,T,w,h);g.clip();g.fillStyle='#0a1218';R(L,T,w,h);const cw=w+68;
+ Air.rain(g,t,L,T,w,h,city,L-34+sky-wall,T-24,cw,()=>{if(s.train<=0)return;const x=L+w+20-(1-s.train)*1150+(sky-wall)*.6,y=T+h*.66;g.fillStyle='#05090a';R(x,y,660,28);g.fillStyle='#ffd98c';for(let i=0;i<20;i++)R(x+10+i*32,y+7,21,10);g.fillStyle='#ffd98c22';R(x,y+28,660,26)});
  if(f>1){const q=g.createLinearGradient(L,T,L+w,T+h);q.addColorStop(0,'#a9c8d014');q.addColorStop(.5,'#a9c8d000');q.addColorStop(1,'#0008');g.fillStyle=q;R(L,T,w,h)}g.restore();
  if(!hall)return;const im=f>1?farHall(hall):hall,sx=im.naturalWidth/2000||im.width/2000,sy=sx,X=BX(0,wall),w2=2000*.66;
  g.drawImage(im,0,0,2000*sx,706*sy,X,BY(0),w2,BY(706)-BY(0)+.5);
@@ -96,7 +93,7 @@ function back(s,t,city,hall){const f=D.fx,p=f>1?s.px:0,wall=-p*10,sky=-p*26,L=BX
  if(f>1){ // 등불 아래의 공기와 먼지
   g.save();g.globalCompositeOperation='screen';const c=640+wall,on=s.lampV;
   [[517,122,.75],[1000,78,1],[1484,122,.75]].forEach(([lx,ly,a],i)=>{const x=BX(lx,wall),y=BY(ly),z=a*(i==1?1:.25+.75*on);[[92,.5],[26,1]].forEach(([d,v])=>{const q=g.createRadialGradient(x,y,1,x,y,d);q.addColorStop(0,`rgba(255,222,150,${v*z})`);q.addColorStop(1,'rgba(255,190,100,0)');g.fillStyle=q;R(x-d,y-d,d*2,d*2)})});
-  motes.forEach(([a,b,v],i)=>{const y=70+((b-t*.012*v+9)%1)*340,x=c+(a-.5)*(60+(y-46)*.95)+Math.sin(t*.4+i)*7;g.fillStyle=`rgba(255,226,170,${.12+.2*v*Math.abs(Math.sin(t*.5+i))})`;el(x,y,1+v,1+v)});g.restore()}}
+  g.restore();Air.motes(g,s,false)}}
 function draw(s){const t=calm?0:s.t,L=s.lampV,cx=W/2,city=ready(SRC.city),hall=ready(SRC.hall),bar=ready(SRC.bar);
  g.setTransform(1,0,0,1,0,0);g.fillStyle='#0c0806';g.fillRect(0,0,cv.width,cv.height);const d=size.d;g.setTransform(k*d,0,0,k*d,ox*d,oy*d);g.save();g.beginPath();g.rect(0,0,W,H);g.clip();
  if(s.scene)scene(s,s.t);else{
@@ -110,7 +107,7 @@ function draw(s){const t=calm?0:s.t,L=s.lampV,cx=W/2,city=ready(SRC.city),hall=r
   let q=g.createLinearGradient(0,430,0,470);q.addColorStop(0,'rgba(4,3,4,.6)');q.addColorStop(1,'rgba(4,3,4,0)');g.fillStyle=q;R(0,430,W,40);if(s.show>.01){g.fillStyle=`rgba(10,5,3,${.38*s.show})`;g.save();g.beginPath();g.rect(0,431,W,40);g.clip();el(cx+s.lean*14,431,160,20);g.restore()}
   q=g.createRadialGradient(cx,480,260,cx,480,720);q.addColorStop(0,'rgba(5,3,3,0)');q.addColorStop(1,'rgba(5,3,3,.6)');g.fillStyle=q;R(0,430,W,118)}
  if(!s.scene){if(!s.title){bottles(s,t);if(s.bar)glass(s);if(!s.dance)shaker(s)}
-  if(L<.99){g.fillStyle=`rgba(5,8,14,${(1-L)*.45})`;R(0,430,W,118)}
+  if(D.fx>1)Air.motes(g,s,true);if(L<.99){g.fillStyle=`rgba(5,8,14,${(1-L)*.45})`;R(0,430,W,118)}
   const w=(.1+.16*(1-L))*(1-s.wary/140)*(1+(calm?0:Math.sin(s.t*9)*.02+Math.sin(s.t*2.3)*.03)),q=g.createRadialGradient(cx,250,20,cx,250,400);q.addColorStop(0,`rgba(255,190,110,${w})`);q.addColorStop(1,'rgba(255,190,110,0)');g.globalCompositeOperation='screen';g.fillStyle=q;R(0,0,W,548);g.globalCompositeOperation='source-over';
   if(s.dance&&s.hint)arrows(cx,240)}
  g.restore()}
