@@ -2,23 +2,44 @@
    조각 하나: {id,name,imgs:[그림,…],x,y 축의 자리(1280x548), px,py 그림 안에서 축의 위치 0~1, w 너비, r 기울기(도), a 진하기,
    tall 세로 비율, mx,my 마우스를 따라가는 거리(250이면 마우스와 똑같이), rot 도는 정도(도), lag 늦게 따라오기 0~1.5, br 숨쉬기,
    drive 모양이 무엇에 따라 바뀌나, gx,gy 늘어남, fa 나타나기, mix 부드럽게 섞기, up 붙은 조각, clip 가릴 조각, out 가리는 방식,
-   soft 출렁일 곳(48x48 칸의 세기), wob 출렁이는 세기, hz 탱탱함(1초에 흔들리는 횟수), dur 오래 흔들리기, vol 입체감} */
+   soft 출렁일 곳(48x48 칸의 세기), wob 출렁이는 세기, hz 탱탱함(1초에 흔들리는 횟수), dur 오래 흔들리기, vol 입체감,
+   va,vb 모양이 바뀌기 시작하고 끝나는 값,
+   to 걸릴 조각, tx,ty 이 조각의 끝점(그림 안 0~1), ex,ey 상대 조각의 입구(그림 안 0~1), ga 들어가는 방향(도), near 반응 거리, gw 걸리는 폭,
+   hard 버티는 힘, give 눌리면 밀리는 정도, deep 들어가는 길이, side 옆으로 잡아 주기, pull 빠질 때 버티는 힘} */
 const Stage=(()=>{
 const packs={},cache=new Map(),W=1280,H=548,cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),RAD=Math.PI/180;
 const img=src=>{let i=cache.get(src);if(!i){i=new Image();i.src=src;cache.set(src,i)}return i},ok=i=>i.complete&&i.naturalWidth;
 const put=(k,c)=>{if(c)cache.set(k,Object.assign(c,{complete:true,naturalWidth:c.width,naturalHeight:c.height}));else cache.delete(k)}; // 고치는 중인 그림
-const blank=()=>({v:1,layers:[]}),fresh=o=>Object.assign({id:'c'+Math.random().toString(36).slice(2,9),name:'조각',imgs:[],x:640,y:274,px:.5,py:.5,w:300,r:0,a:1,mx:0,my:0,rot:0,lag:0,br:0,drive:'far',tall:1,gx:0,gy:0,fa:0,mix:true,up:null,clip:null,out:false,hide:false,cut:null,soft:null,wob:1,hz:2.4,dur:.5,vol:.6},o);
+const blank=()=>({v:1,layers:[]}),fresh=o=>Object.assign({id:'c'+Math.random().toString(36).slice(2,9),name:'조각',imgs:[],x:640,y:274,px:.5,py:.5,w:300,r:0,a:1,mx:0,my:0,rot:0,lag:0,br:0,drive:'far',tall:1,gx:0,gy:0,fa:0,mix:true,up:null,clip:null,out:false,hide:false,cut:null,soft:null,wob:1,hz:2.4,dur:.5,vol:.6,va:0,vb:1,to:null,tx:.5,ty:.5,ex:.5,ey:.5,ga:0,near:90,gw:70,hard:70,give:10,deep:180,side:.85,pull:25},o);
 // 손을 따라가는 용수철. 셰이커와 장면이 똑같이 씁니다.
 function follow(V,k){const c=2*Math.sqrt(k)*.82,h=1/120;for(let i=0;i<2;i++){V.vx+=((V.tx-V.x)*k-V.vx*c)*h;V.vy+=((V.ty-V.y)*k-V.vy*c)*h;V.x+=V.vx*h;V.y+=V.vy*h}
  V.x=cl(V.x,-.02,1.02);V.y=cl(V.y,-.03,1.04);V.lagv+=((V.x-V.lag)*80-V.lagv*7)/60;V.lagyv+=((V.y-V.lagy)*80-V.lagyv*7)/60;V.lag+=V.lagv/60;V.lagy+=V.lagyv/60}
 // 모양을 바꾸는 값 0~1
-const value=(l,s,t)=>{const X=(s.x-.5)*2,Y=(s.y-.5)*2;return cl(({x:s.x,y:s.y,up:Y,dn:-Y,lf:-X,rt:X,far:Math.hypot(X,Y),speed:s.sp??Math.hypot(s.vx,s.vy)/4,heat:(s.trustV||0)/100})[l.drive]??.5-.5*Math.cos(t*1.6))};
+const value=(l,s,t)=>{const X=(s.x-.5)*2,Y=(s.y-.5)*2;const G=(l.drive=='gate'||l.drive=='press'||l.drive=='in')&&signal(l),v=({gate:G&&G.all,press:G&&G.press,in:G&&G.in,x:s.x,y:s.y,up:Y,dn:-Y,lf:-X,rt:X,far:Math.hypot(X,Y),speed:s.sp??Math.hypot(s.vx,s.vy)/4,heat:(s.trustV||0)/100})[l.drive]??(l.drive=='time'?.5-.5*Math.cos(t*1.6):0);return cl((cl(v)-l.va)/Math.max(.01,l.vb-l.va))};
 const size=l=>{const i=img(l.imgs[0]);return ok(i)?[l.w,l.w*l.tall*i.naturalHeight/i.naturalWidth]:[l.w,l.w*l.tall]};
 // 조각마다 처음 자리에서 얼마나 옮겨졌는지. 붙은 조각은 따라갑니다.
-function moves(pack,s,t){const by=new Map(pack.layers.map(l=>[l.id,l])),out=new Map();
+function moves(pack,s,t,fix){const by=new Map(pack.layers.map(l=>[l.id,l])),out=new Map();
  const get=(l,n)=>{if(out.has(l.id))return out.get(l.id);const q=l.lag,X=(s.x+(s.lag-s.x)*q-.5)*2,Y=(s.y+(s.lagy-s.y)*q-.5)*2,v=value(l,s,t),b=l.br?Math.sin(t*1.7)*l.br:0;
-  let m=new DOMMatrix().translate(l.x+X*l.mx,l.y-Y*l.my-b).rotate(X*l.rot).scale(Math.max(.02,1+l.gx*v),Math.max(.02,1+l.gy*v)).translate(-l.x,-l.y);const u=l.up&&by.get(l.up);if(u&&n<20)m=get(u,n+1).multiply(m);out.set(l.id,m);return m};
+  let m=new DOMMatrix().translate(l.x+X*l.mx,l.y-Y*l.my-b).rotate(X*l.rot).scale(Math.max(.02,1+l.gx*v),Math.max(.02,1+l.gy*v)).translate(-l.x,-l.y);const u=l.up&&by.get(l.up);if(u&&n<20)m=get(u,n+1).multiply(m);const F=fix&&fix.get(l.id);if(F)m=new DOMMatrix([1,0,0,1,F[0],F[1]]).multiply(m);out.set(l.id,m);return m};
  pack.layers.forEach(l=>get(l,0));return out}
+/* 걸림. 끝점이 입구에 닿으면 버티고, 충분히 밀면 확 들어가고, 들어간 뒤에는 손을 그대로 따라갑니다. 코르크와 병, 열쇠와 자물쇠처럼.
+   조각마다 신호를 남깁니다. near 다가온 정도, press 눌린 정도, in 들어간 깊이, all 셋을 이은 값(닿으면 .2, 다 눌리면 .45, 들어가면 1) */
+const gates=new WeakMap();let live=null;
+const signal=l=>{if(!live||!live.size)return null;for(const[id,q]of live)if(id==l.id||q.to==l.id)return q;return live.get(l.up)||live.values().next().value};
+const spot=(l,u,v,m)=>{const[w,h]=size(l),a=l.r*RAD,x=(u-l.px)*w,y=(v-l.py)*h,p=m.transformPoint(new DOMPoint(l.x+x*Math.cos(a)-y*Math.sin(a),l.y+x*Math.sin(a)+y*Math.cos(a)));return[p.x,p.y]};
+function hold(pack,s,t){let S=gates.get(pack);if(!S)gates.set(pack,S={t,m:new Map()});const dt=Math.min(.1,t-S.t),jump=t==0||t-S.t<0||t-S.t>.4;S.t=t;live=S.m;const list=pack.layers.filter(l=>l.to&&pack.layers.some(q=>q.id==l.to));for(const k of S.m.keys())if(!list.some(l=>l.id==k))S.m.delete(k);if(!list.length)return moves(pack,s,t);
+ const M=moves(pack,s,t),fix=new Map();for(const l of list){const o=pack.layers.find(q=>q.id==l.to);let q=S.m.get(l.id);if(!q||jump)S.m.set(l.id,q={to:l.to,on:false,front:false,p:0,ds:0,dl:0,near:0,press:0,in:0,all:0});q.to=l.to;if(t==0)continue;
+  const m=M.get(o.id),A=l.ga*RAD,d=Math.hypot(m.a*Math.cos(A)+m.c*Math.sin(A),m.b*Math.cos(A)+m.d*Math.sin(A))||1,n=[(m.a*Math.cos(A)+m.c*Math.sin(A))/d,(m.b*Math.cos(A)+m.d*Math.sin(A))/d],T=spot(l,l.tx,l.ty,M.get(l.id)),E=spot(o,l.ex,l.ey,m),X=T[0]-E[0],Y=T[1]-E[1],D=X*n[0]+Y*n[1],L=Y*n[0]-X*n[1],hard=Math.max(1,l.hard);
+  const was=q.on,s0=q.s??D,l0=q.l??L;let ns=D,nl=L,touch=false;
+  if(q.on){if(D<0){q.p+=(Math.min(3,-D/Math.max(1,l.pull))-q.p)*Math.min(1,dt*16);ns=-Math.min(6,-D*.2);if(q.p>=1){q.on=false;q.front=true;q.p=0;ns=D}}else{q.p=0;ns=Math.min(D,l.deep)}if(q.on)nl=L*(1-l.side)}
+  else{const wide=Math.abs(L)<l.gw/2;if(D<=0)q.front=true;else if(!wide)q.front=false;touch=q.front&&wide&&D>0;
+   if(touch){q.p+=(Math.min(3,D/hard)-q.p)*Math.min(1,dt*14);if(q.p>=1){q.on=true;q.p=0;ns=Math.min(D,l.deep);nl=L*(1-l.side);touch=false}else ns=Math.min(D,l.give*Math.min(1,q.p)+3*(1-Math.exp(-D/20)))}else q.p+=(0-q.p)*Math.min(1,dt*14)}
+  // 상태가 바뀌는 순간에는 있던 자리에서 빠르게 옮겨 갑니다
+  if(was!=q.on||touch!=q.touch){q.ds=s0-ns;q.dl=l0-nl}const f=Math.exp(-dt*(q.on&&!q.old?22:26));q.ds*=f;q.dl*=f;q.touch=touch;ns+=q.ds;nl+=q.dl;q.s=ns;q.l=nl;
+  const a=(ns-D),b=(nl-L);if(Math.abs(a)+Math.abs(b)>.01)fix.set(l.id,[n[0]*a-n[1]*b,n[1]*a+n[0]*b]);
+  const pr=touch?Math.min(1,q.p):0,gv=l.give*(q.on?Math.max(0,Math.min(1,q.ds/-hard)):pr);if(gv>.01){const z=fix.get(o.id)||[0,0];fix.set(o.id,[z[0]+n[0]*gv,z[1]+n[1]*gv])}
+  const gap=q.on?0:Math.hypot(Math.min(0,D),Math.max(0,Math.abs(L)-l.gw/2)),nr=q.on?1:D>0&&!touch?0:cl(1-gap/Math.max(1,l.near)),u=Math.min(1,dt*18);q.near+=(nr-q.near)*u;q.press+=(pr-q.press)*u;q.in+=((q.on?cl(ns/Math.max(1,l.deep)):0)-q.in)*u;q.all+=((q.on?1:touch?.2+.25*pr:nr*.2)-q.all)*u}
+ return fix.size?moves(pack,s,t,fix):M}
 /* 출렁임. 떨어뜨려 칠한 곳은 저마다 따로 출렁입니다(넷까지). 곳마다 용수철이 셋: 뿌리, 늦게 오는 끝, 앞뒤로 부푸는 정도.
    어긋난 만큼 WebGL로 그림을 휘고, 부피가 유지되게 늘이고 누르고, 기울어진 면의 밝기를 바꿉니다. */
 const N=48,maps=new Map(),tosoft=a=>{let s='',n=0;for(const v of a){s+=String.fromCharCode(v);n+=v}return n?btoa(s):null};
@@ -60,7 +81,7 @@ function one(g,l,m,s,t,a=1,q0){const[w,h]=size(l),n=l.imgs.length,v=value(l,s,t)
  const F=q0&&push(l,m,w,h,q0);
  const A=a*cl(l.a+l.fa*v),put=(i,q)=>{const im=img(l.imgs[i]);if(q>.003&&ok(im)){g.globalAlpha=q;const b=F&&!l.imgs[i].startsWith('live:')&&bend(im,l,F,w*Math.hypot(g.getTransform().a,g.getTransform().b)*1.15);b?g.drawImage(...b,(-l.px-.32)*w,(-l.py-.32)*h,w*1.64,h*1.64):g.drawImage(im,-l.px*w,-l.py*h,w,h)}};
  if(n<2)put(0,A);else{const f=v*(n-1),i=Math.min(n-2,Math.floor(f)),d=f-i;if(l.mix){put(i,d<.5?A:A*(1-d)*2);put(i+1,d<.5?A*d*2:A)}else put(Math.round(f),A)}g.restore()}
-function draw(g,pack,s,t){const M=moves(pack,s,t),B=g.getTransform(),Q=sway(pack,M,t);g.save();g.imageSmoothingQuality='high';
+function draw(g,pack,s,t){const M=hold(pack,s,t),B=g.getTransform(),Q=sway(pack,M,t);g.save();g.imageSmoothingQuality='high';
  for(const l of pack.layers){if(l.hide||!l.imgs.length)continue;const m=M.get(l.id),c=l.clip&&l.clip!=l.id&&pack.layers.find(q=>q.id==l.clip);if(!c){one(g,l,m,s,t,1,Q.get(l.id));continue}
   const b=buf[0],x=b.getContext('2d');if(b.width!=g.canvas.width||b.height!=g.canvas.height){b.width=g.canvas.width;b.height=g.canvas.height}x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.clearRect(0,0,b.width,b.height);x.setTransform(B);one(x,l,m,s,t,1,Q.get(l.id));x.globalCompositeOperation=l.out?'destination-out':'destination-in';
   // 가릴 조각이 두 장으로 섞이는 중이어도 한 번에 지우도록 따로 그려 둡니다.
@@ -72,10 +93,10 @@ let mem={},dbp;const db=()=>dbp||(dbp=new Promise(r=>{setTimeout(r,1500,null);tr
 const ask=async(mode,f)=>{const d=await db();if(!d)return null;return new Promise(r=>{setTimeout(r,4000,null);try{const q=f(d.transaction('s',mode).objectStore('s'));q.onsuccess=()=>r(q.result??true);q.onerror=()=>r(null)}catch{r(null)}})};
 async function save(id,pack){mem[id]=pack;packs[id]=pack;return!!await ask('readwrite',s=>s.put(JSON.stringify(pack),id))}
 async function drop(id){delete mem[id];delete packs[id];await ask('readwrite',s=>s.delete(id))}
-const clean=p=>{const o=blank();o.layers=(p&&Array.isArray(p.layers)?p.layers:[]).filter(l=>l&&Array.isArray(l.imgs)).map(l=>{const q=fresh({});for(const k in q)if(typeof l[k]==typeof q[k]||(k=='up'||k=='clip'||k=='soft')&&(l[k]==null||typeof l[k]=='string'))q[k]=l[k];if(Array.isArray(l.cut)&&l.cut.length==6&&l.cut.every(Number.isFinite))q.cut=[...l.cut];q.imgs=l.imgs.filter(u=>typeof u=='string'&&u.startsWith('data:image/'));return q}).filter(l=>l.imgs.length);return o};
+const clean=p=>{const o=blank();o.layers=(p&&Array.isArray(p.layers)?p.layers:[]).filter(l=>l&&Array.isArray(l.imgs)).map(l=>{const q=fresh({});for(const k in q)if(typeof l[k]==typeof q[k]||(k=='up'||k=='clip'||k=='soft'||k=='to')&&(l[k]==null||typeof l[k]=='string'))q[k]=l[k];if(Array.isArray(l.cut)&&l.cut.length==6&&l.cut.every(Number.isFinite))q.cut=[...l.cut];q.imgs=l.imgs.filter(u=>typeof u=='string'&&u.startsWith('data:image/'));return q}).filter(l=>l.imgs.length);return o};
 let waiting={};function arrive(id,p){packs[id]=clean(p);waiting[id]&&waiting[id]()} // art/이름.js 가 부릅니다.
 const file=id=>{const u=(/\/src\//.test(location.pathname)?'../art/':'art/')+id+'.js';if(location.protocol!='file:')return fetch(u).then(r=>r.ok?r.text():'').then(t=>{if(t.startsWith('Stage.arrive('))packs[id]=text2pack(t)}).catch(()=>{});
  return new Promise(r=>{const s=document.createElement('script'),end=()=>{delete waiting[id];s.remove();r()};setTimeout(end,8000);waiting[id]=end;s.onerror=s.onload=end;s.src=u;document.head.append(s)})};
 async function load(id){if(packs[id])return packs[id];const t=mem[id]||await ask('readonly',s=>s.get(id));if(typeof t=='string')try{packs[id]=clean(JSON.parse(t))}catch{}if(!packs[id])await file(id);const p=packs[id];if(p)await Promise.all(p.layers.flatMap(l=>l.imgs).map(u=>img(u).decode().catch(()=>{})));return p||null}
 const pack2text=(id,p)=>`Stage.arrive(${JSON.stringify(id)},${JSON.stringify(p)});\n`,text2pack=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');return clean(JSON.parse(t.slice(a,b+1)))};
-return{W,H,packs,img,ok,put,blank,fresh,follow,value,size,moves,one,draw,N,unsoft,tosoft,crop,save,drop,load,arrive,pack2text,text2pack,cl}})();
+return{spot,gate:(p,id)=>{const S=gates.get(p);return S&&S.m.get(id)},W,H,packs,img,ok,put,blank,fresh,follow,value,size,moves,one,draw,N,unsoft,tosoft,crop,save,drop,load,arrive,pack2text,text2pack,cl}})();
