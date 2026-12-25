@@ -4,8 +4,8 @@
   python3 scene.py pack    장면.json [rina.js]  JSON과 그림들을 묶는다. 가르기, 지우개, 영향 칠하기도 여기서 한다
   python3 scene.py unpack  rina.js  폴더        .js를 JSON과 그림 파일로 푼다
   python3 scene.py cut     그림.png 자리.json   그림을 조각으로 오려 내고 빈자리를 메운다
-  python3 scene.py preview rina.js 편집기.html [결과.png] [--zoom=가로,세로,배율] [--heat=0~100]
-                                               움직이는 모습을 여러 장면으로 찍어 한 장에 모은다 (playwright 필요)
+  python3 scene.py preview rina.js 편집기.html [결과.png] [--zoom=가로,세로,배율] [--heat=0~100] [--faces]
+                                               움직이는 모습을 여러 장면으로 찍어 한 장에 모은다. --faces는 표정마다 한 장씩 (playwright 필요)
 
 필요: pip install pillow numpy"""
 import base64, heapq, io, json, math, mimetypes, os, pathlib, re, struct, sys
@@ -18,11 +18,12 @@ NUM = dict(x=(-2000, 3000), y=(-2000, 3000), px=(-5, 5), py=(-5, 5), w=(4, 4000)
            mx=(-1000, 1000), my=(-1000, 1000), rot=(-360, 360), lag=(0, 1.5), br=(0, 20), gx=(-1, 1), gy=(-1, 1), fa=(-1, 1),
            wob=(0, 4), hz=(.8, 6), dur=(0, 1), vol=(0, 1.5), va=(0, 1), vb=(0, 1),
            tx=(-1, 2), ty=(-1, 2), ex=(-1, 2), ey=(-1, 2), ga=(-360, 360), near=(5, 400), gw=(5, 400), hard=(0, 220),
-           give=(0, 60), deep=(10, 500), side=(0, 1), pull=(0, 200), dim=(0, 1), js=(.005, .2), den=(8, 90))
+           give=(0, 60), deep=(10, 900), side=(0, 1), pull=(0, 200), dim=(0, 1), js=(.005, .2), den=(8, 90), gt=(-70, 70), turn=(0, 1), bend=(0, 1), grip=(0, 1), squash=(0, 1))
 FLAGS = {"mix", "out", "hide", "hid", "rig"}
 DRIVES = {"far", "up", "dn", "lf", "rt", "x", "y", "speed", "heat", "time", "gate", "press", "in"}
-OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "mouth", "soft", "cut", "bs", "wt", "sp", "sd", "split", "erase", "influence"}
+OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "mouth", "soft", "cut", "bs", "wt", "sp", "sd", "split", "erase", "influence", "way", "mo", "no", "fx", "wl"}
 TRACKS = {"breath", "heat", "speed", "gate"}
+SIG = dict(good=.3, bad=.3, jolt=.45, heat=.7, fast=.5, still=.3, touch=.1, inn=.05, talk=.5, base=0)  # 반응과 처음 값
 N, K, REACH = 96, 48, .5  # 모양 손보기의 칸 수와 가장 멀리 미는 거리. src/rig.js와 같아야 합니다
 is_num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
 
@@ -688,8 +689,8 @@ def poses(d, bones, layers, sizes, bad):
             if n == 1:
                 put("breath", b["id"], [0, 0, -2.5])
     for k, q in sorted(raw.items(), key=lambda q: "mirror" in q[1] or "copy" in q[1]):
-        if k not in TRACKS and not re.fullmatch(r"(-1|0|1),(-1|0|1)", k):
-            bad.append(f"자세 {k}: 이름은 '1,0' 꼴이거나 {', '.join(sorted(TRACKS))}여야 합니다")
+        if k not in TRACKS and k not in {"mo:" + m.get("id", "") for m in d.get("moods", [])} and not re.fullmatch(r"(-1|0|1),(-1|0|1)", k):
+            bad.append(f"자세 {k}: 이름은 '1,0' 꼴이거나 {', '.join(sorted(TRACKS))}, 또는 'mo:반응의 id'여야 합니다")
         o = keys[k] = {"b": {}, "m": {}}
         if set(q) - {"b", "m", "mirror", "copy", "reach"}:
             bad.append(f"자세 {k}: 모르는 항목입니다: {', '.join(sorted(set(q) - {'b', 'm', 'mirror', 'copy', 'reach'}))}")
@@ -795,6 +796,227 @@ def splits(l, layers, slits, bones, sizes, bad):
         sizes[q["id"]] = sizes[l["id"]]
         layers.insert(layers.index(l) + 1, q)
     l["imgs"] = [encode(i) for i in ims]
+
+
+def points(l):
+    """휜 길의 점을 {u, v, w}로"""
+    return [{"u": q[0], "v": q[1], "w": q[2] if len(q) > 2 else l.get("gw", 70)} if isinstance(q, list) else {"w": l.get("gw", 70), **q} for q in l["way"]]
+
+
+def way_len(l, o, sizes):
+    """휜 길의 길이(src/stage.js의 wayOf)"""
+    f, n = place(full(o), tall(o, sizes)), (math.cos(math.radians(l["ga"])), math.sin(math.radians(l["ga"])))
+    P = [f(l.get("ex", .5), l.get("ey", .5))] + [f(q["u"], q["v"]) for q in l["way"]]
+    g = math.dist(P[0], P[1])
+    Q, total, last = [(P[0][0] - n[0] * g, P[0][1] - n[1] * g)] + P, 0, P[0]
+    for i in range(len(P) - 1):
+        a, p, q, r = Q[i], Q[i + 1], Q[i + 2], Q[i + 3] if i + 3 < len(Q) else None
+        def T(x, z):
+            k = math.dist(p, q) / max(1e-6, math.dist(x, z))
+            return (z[0] - x[0]) * k, (z[1] - x[1]) * k
+        u = T(a, q) if i else (n[0] * g, n[1] * g)
+        d = math.dist(p, q) or 1
+        c = (q[0] - p[0]) / d, (q[1] - p[1]) / d
+        k = 2 * (u[0] * c[0] + u[1] * c[1])
+        v = T(p, r) if r else (k * c[0] - u[0], k * c[1] - u[1])
+        for j in range(1, 25):
+            t = j / 24
+            h = 2 * t ** 3 - 3 * t * t + 1, t ** 3 - 2 * t * t + t, -2 * t ** 3 + 3 * t * t, t ** 3 - t * t
+            now = tuple(h[0] * p[m] + h[1] * u[m] + h[2] * q[m] + h[3] * v[m] for m in (0, 1))
+            total, last = total + math.dist(last, now), now
+    return round(min(900, max(10, total)))
+
+
+# ---------- 표정 ----------
+def overlay(base, new, cut=None):
+    """새 그림을 원래 그림에 겹칩니다. 표정은 얼굴 일부만 다르므로, 나머지가 가장 잘 맞는 자리와 크기를 찾습니다(src/faces.js의 fit)."""
+    bw, bh = base.size
+    boxes, best = [(bw, bh, 0, 0)], None
+    if cut:
+        q = bw / cut[4]
+        boxes.insert(0, (cut[0] * q, cut[1] * q, (cut[0] / 2 - cut[2] - cut[4] / 2) * q, (cut[1] / 2 - cut[3] - cut[5] / 2) * q))
+    rng = np.random.default_rng(7)
+    for w, h, X, Y in boxes:
+        s = min(w / new.width, h / new.height)
+        fw, fh, T, miss = new.width * s, new.height * s, (X, Y, 1.), 1e9
+        for H0, rs, rz, dz, n in ((180, 14, .1, .02, 500), (360, 3, .015, .005, 900), (720, 2, .004, .002, 1200), (1440, 2, .002, .001, 1600)):
+            z = min(1, H0 / bh)
+            A = np.array(base.resize((max(8, round(bw * z)), max(8, round(bh * z))), Image.BOX)).astype(int)
+            C = np.array(new.resize((max(8, round(fw * z)), max(8, round(fh * z))), Image.BOX)).astype(int)
+            a, solid = A[..., :3], A[..., 3] >= 250
+            e = np.zeros(solid.shape)
+            e[1:-1, 1:-1] = np.abs(a[1:-1, 2:, 0] - a[1:-1, :-2, 0]) + np.abs(a[2:, 1:-1, 0] - a[:-2, 1:-1, 0])
+            ok = np.zeros(solid.shape, bool)
+            ok[2:-2, 2:-2] = (solid[2:-2, 1:-3] & solid[2:-2, 3:-1] & solid[2:-2, 2:-2]) & ((e[2:-2, 2:-2] >= 30) | (rng.random(solid.shape)[2:-2, 2:-2] < .15))
+            ys, xs = np.nonzero(ok)
+            if len(ys) < 30:
+                break
+            pick = rng.permutation(len(ys))[:n]
+            ys, xs = ys[pick], xs[pick]
+            ref, low, st = a[ys, xs], 1e18, 2 if rs > 9 else 1
+            keep = T
+            for q in range(-round(rz / dz), round(rz / dz) + 1):
+                Z = T[2] * (1 + q * dz)
+                for v in range(-rs, rs + 1, st):
+                    for u in range(-rs, rs + 1, st):
+                        tx, ty = T[0] * z + u, T[1] * z + v
+                        x, y = ((xs - A.shape[1] / 2 - tx) / Z + fw * z / 2).astype(int), ((ys - A.shape[0] / 2 - ty) / Z + fh * z / 2).astype(int)
+                        inn = (x >= 0) & (y >= 0) & (x < C.shape[1]) & (y < C.shape[0])
+                        c = C[np.clip(y, 0, C.shape[0] - 1), np.clip(x, 0, C.shape[1] - 1)]
+                        d = np.where(inn & (c[:, 3] >= 128), np.minimum(90, np.abs(c[:, :3] - ref).sum(1)), 90).sum()
+                        if d < low:
+                            low, keep = d, (tx / z, ty / z, Z)
+            T, miss = keep, low / len(ys)
+        if not best or miss < best[0]:
+            best = miss, fw, fh, T
+    miss, fw, fh, (tx, ty, Z) = best
+    k = fw / new.width * Z # 결과 화소 -> 새 그림 화소
+    x0, y0 = bw / 2 + tx - fw * Z / 2, bh / 2 + ty - fh * Z / 2
+    return new.transform((bw, bh), Image.AFFINE, (1 / k, 0, -x0 / k, 0, 1 / k, -y0 / k), Image.BICUBIC), miss
+
+
+def tint(base, new, pts, lum):
+    """둘레에서 색이 어떻게 달라졌는지 배워 되돌립니다(src/faces.js의 match)."""
+    w, h = base.size
+    z = min(1, 360 / h)
+    sw, sh = round(w * z), round(h * z)
+    a, b = (np.array(i.resize((sw, sh), Image.BOX)).astype(float) for i in (base, new))
+    P = [(x * z, y * z) for x, y in pts]
+    m = Image.new("L", (sw, sh), 0)
+    g = ImageDraw.Draw(m)
+    g.polygon(P, 255)
+    g.line(P + P[:2], 0, max(6, round(sh * .028)), "curve")
+    m = np.array(m) > 5
+    xs, ys = [p[0] for p in P], [p[1] for p in P]
+    ex, ey = (max(xs) - min(xs)) * .5, (max(ys) - min(ys)) * .5
+    at = np.zeros((sh, sw), bool)
+    at[max(1, int(min(ys) - ey)):int(min(sh - 1, max(ys) + ey)), max(1, int(min(xs) - ex)):int(min(sw - 1, max(xs) + ex))] = True
+    flat = np.zeros((sh, sw), bool)
+    flat[:-1, :-1] = np.abs(a[:-1, :-1, 1] - a[:-1, 1:, 1]) + np.abs(a[:-1, :-1, 1] - a[1:, :-1, 1]) <= 14
+    at &= ~m & flat & (a[..., 3] >= 250) & (b[..., 3] >= 250)
+    if at.sum() < 40:
+        return new
+    luma = lambda c: c[..., 0] * .3 + c[..., 1] * .59 + c[..., 2] * .11
+    bins = np.minimum(15, (luma(b)[at] // 16).astype(int))
+    wt, G = 1 / np.maximum(at.sum() * .02, np.bincount(bins, minlength=16)[bins]), []
+    for c in range(3):
+        g, o, lim, p, q = 1., 0., 80., b[at][:, c], a[at][:, c]
+        for _ in range(6):
+            e = wt * (np.abs(q - g * p - o) <= lim)
+            if not e.sum():
+                break
+            mp, mq = (e * p).sum() / e.sum(), (e * q).sum() / e.sum()
+            var = (e * p * p).sum() / e.sum() - mp * mp
+            g = min(1.6, max(.6, ((e * p * q).sum() / e.sum() - mp * mq) / var)) if var > 40 else 1.
+            o, lim = mq - g * mp, max(14, lim * .6)
+        G.append((g, o))
+    mid = m & (b[..., 3] > 250) & (luma(b) > 70)
+    T = np.median(b[mid][:, :3], 0) if mid.any() else np.full(3, 128.)
+    off = lambda c: np.sqrt(((c[..., :3] - T) ** 2).sum(-1))
+    R = np.stack([a[..., c] - G[c][0] * b[..., c] - G[c][1] for c in range(3)], -1)
+    use = at & (off(b) <= 45) & (np.abs(R).max(-1) < 26)
+    lv = [np.dstack([R * use[..., None], use * 1.])]
+    while max(lv[-1].shape[:2]) > 2:
+        q = lv[-1]
+        q = np.pad(q, ((0, q.shape[0] % 2), (0, q.shape[1] % 2), (0, 0)))
+        lv.append(q[::2, ::2] + q[1::2, ::2] + q[::2, 1::2] + q[1::2, 1::2])
+    q = lv.pop()
+    F = np.where(q[..., 3:] > 0, q[..., :3] / np.maximum(1e-9, q[..., 3:]), 0)
+    size = lambda f, w, h: np.dstack([np.array(Image.fromarray(f[..., c].astype("float32")).resize((w, h), Image.BILINEAR)) for c in range(3)])
+    while lv:
+        q = lv.pop()
+        up, k = size(F, q.shape[1], q.shape[0]), q[..., 3:]
+        F = np.where(k > 0, up * .6 / (k + .6) + q[..., :3] / (k + .6), up)
+    d = np.array(new).astype(float)
+    e = np.exp(-(off(d) / 95) ** 2)[..., None]
+    d[..., :3] = d[..., :3] * [g for g, _ in G] + [o for _, o in G] + e * (size(F, w, h) + lum)
+    return Image.fromarray(np.clip(d + .5, 0, 255).astype("uint8"))
+
+
+def patch(src, l, c, file, where, bad):
+    """표정만 다른 그림에서 두른 자리만 떼어 냅니다."""
+    p, pts = src.parent / str(file), c.get("shape")
+    if not p.exists():
+        return bad.append(f"{where}: 그림이 없습니다: {file}")
+    if not (isinstance(pts, list) and len(pts) >= 3 and all(isinstance(q, list) and len(q) == 2 and all(map(is_num, q)) for q in pts)):
+        return bad.append(f"{where}: shape는 바뀐 얼굴을 둘러싼 [[u, v], ...] 점 3개 이상이어야 합니다")
+    need_numpy()
+    base = decode(l["imgs"][0])
+    w, h = base.size
+    new, miss = overlay(base, Image.open(p).convert("RGBA"), l.get("cut"))
+    if miss > 65:
+        print(f"알림: {where}: 원래 그림과 잘 겹치지 않습니다. 같은 구도에서 얼굴만 다른 그림인지 확인하세요")
+    pts, r = [(u * w, v * h) for u, v in pts], max(1.5, c.get("soft", 1.2) / 100 * h)
+    new = tint(base, new, pts, c.get("lum", 0))
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).polygon(pts, 255)
+    a = ImageChops.multiply(new.getchannel("A"), m.filter(ImageFilter.GaussianBlur(r / 2)))
+    new.putalpha(ImageChops.multiply(a, base.getchannel("A")))
+    return encode(new)
+
+
+def reactions(src, d, layers, sizes, bad):
+    """반응과 표정, 눈 깜빡임, 말할 때 입"""
+    out, by = [], {l["id"]: l for l in layers}
+    def put(l, id, name, imgs, **o):
+        i = layers.index(l) + 1
+        rank = lambda q: {"talk": 1, "blink": 2}.get(q.get("fx"), 0)
+        n = {"id": id, "name": name, "imgs": imgs, "w": l.get("w", 300), "x": l.get("x", 640), "y": l.get("y", 274), "wl": l["id"], **o}
+        while i < len(layers) and layers[i].get("wl") == l["id"] and rank(layers[i]) <= rank(n):
+            i += 1
+        layers.insert(i, n)
+        sizes[id] = sizes[l["id"]]
+    def base(c, where):
+        l = by.get(c.get("on")) or (None if c.get("on") else next((l for l in layers if l.get("rig") and not l.get("wl") and not l.get("sd")), layers[0]))
+        if not l:
+            bad.append(f"{where}: on이 가리키는 조각이 없습니다: {c.get('on')}")
+        return l
+    for n, m in enumerate(d.get("moods", []), 1):
+        where, m = f"{n}번째 반응", dict(m)
+        extra = set(m) - {"id", "name", "sig", "at", "lo", "hi", "hold", "fade", "say", "pic", "image", "on", "shape", "soft", "lum"}
+        if extra:
+            bad.append(f"{where}: 모르는 항목입니다: {', '.join(sorted(extra))}")
+        if not re.fullmatch(r"[\w-]{1,24}", str(m.get("id", "")), re.A) or m["id"] in {q["id"] for q in out}:
+            bad.append(f"{where}: 겹치지 않는 영문 id가 필요합니다: {m.get('id')}")
+            continue
+        if m.get("sig") not in SIG:
+            bad.append(f"{where}: sig는 {', '.join(SIG)} 중 하나여야 합니다: {m.get('sig')}")
+            continue
+        q = {"id": m["id"], "name": m.get("name", m["id"]), "sig": m["sig"], "say": m.get("say", []), "pic": m.get("pic")}
+        for k, v, lo, hi in (("at", SIG[m["sig"]], 0, 1), ("lo", 0, 0, 1), ("hi", 1, 0, 1), ("hold", 1, 0, 20), ("fade", .2, 0, 3)):
+            q[k] = m.get(k, v)
+            if not is_num(q[k]) or not lo <= q[k] <= hi:
+                bad.append(f"{where}: {k}는 {lo}~{hi} 사이여야 합니다: {q[k]}")
+        if not (isinstance(q["say"], list) and all(isinstance(t, str) for t in q["say"])):
+            bad.append(f"{where}: say는 [\"할 말\", ...]이어야 합니다")
+        if q["pic"] and not str(q["pic"]).startswith("data:"):
+            f = src.parent / q["pic"]
+            if f.exists():
+                i = Image.open(f).convert("RGBA")
+                i.thumbnail((420, 420), Image.LANCZOS)
+                q["pic"] = encode(i)
+            else:
+                bad.append(f"{where}: 그림이 없습니다: {q['pic']}")
+        out.append(q)
+        if m.get("image"):
+            l = base(m, where)
+            u = l and patch(src, l, m, m["image"], where, bad)
+            if u:
+                put(l, "f_" + m["id"], "표정: " + q["name"], [u], mo=[m["id"]])
+    for k, name in (("talk", "말할 때 입"), ("blink", "눈 깜빡임")):
+        c = d.get(k)
+        if c:
+            l, files = base(c, k), c.get("images") or [c.get("image")]
+            us = [patch(src, l, c, f, k, bad) for f in files] if l else []
+            if us and all(us):
+                put(l, "f_" + k, name, us, fx=k)
+    ids = {q["id"] for q in out}
+    for l in layers:
+        for k in ("mo", "no"):
+            for i in l.get(k) or []:
+                if i not in ids:
+                    bad.append(f"{l['name']}: {k}에 적은 반응이 없습니다: {i}")
+    return out
 
 
 def erase(im, strokes, where, bad):
@@ -915,10 +1137,19 @@ def pack(src, out=None):
         if m is not None and not (isinstance(m, list) and 3 <= len(m) < 200 and all(isinstance(q, list) and len(q) == 2 and all(map(is_num, q)) for q in m)):
             bad.append(f"{name}: mouth는 [[u, v], ...] 점 3개 이상이어야 합니다")
             l["mouth"] = None
+        if l.get("way") is not None:
+            try:
+                l["way"] = points(l)
+                assert 1 <= len(l["way"]) <= 8 and all(set(q) == {"u", "v", "w"} and all(map(is_num, q.values())) and 2 <= q["w"] <= 600 for q in l["way"])
+            except (AssertionError, TypeError, IndexError, KeyError):
+                bad.append(f"{name}: way는 [[u, v, 너비], ...] 점 1~8개여야 합니다: {l['way']}")
+                l["way"] = None
+        if l.get("fx") not in (None, "blink", "talk"):
+            bad.append(f"{name}: fx는 blink나 talk여야 합니다: {l['fx']}")
         spots = l.pop("paint", None)
         if spots:
             l["soft"] = paint(spots, 1 / sizes[l["id"]] / l.get("tall", 1), name, bad)
-        for k in ("up", "clip", "to"):
+        for k in ("up", "clip", "to", "wl"):
             if l.get(k) == l["id"]:
                 bad.append(f"{name}: {k}에 자기 자신을 적을 수 없습니다")
             if l.get(k) and l[k] not in ids:
@@ -952,7 +1183,10 @@ def pack(src, out=None):
             bad.append(f"{l['name']}: up이 서로 물려 있습니다")
     for l in [] if bad else layers:
         if l.get("to"):
+            own = "deep" in l
             hook(l, by[l["to"]], sizes)
+            if l.get("way") and not own: # 길이를 안 적으면 길 끝까지
+                l["deep"] = way_len(l, by[l["to"]], sizes)
     slits = dict(d.get("slits") or {})
     for l in layers:
         if l.get("sp") and l["sp"] not in slits:
@@ -983,9 +1217,10 @@ def pack(src, out=None):
                                     Wt[o["id"]][i] = np.where(C & 32, Wt[l["id"]][i], Wt[o["id"]][i])
             for l in g:
                 l["wt"], l["rig"] = {i: b64(a) for i, a in Wt[l["id"]].items()}, True
+    moods = [] if bad else reactions(src, d, layers, sizes, bad)
     keys = {} if bad else poses(d, bones, layers, sizes, bad)
-    rig = ({"bones": bones} if bones else {}) | ({"keys": keys} if keys else {}) | ({"slits": slits} if slits else {})
-    extra = set(d) - {"guest", "layers", "bones", "keys", "slits", "human", "starter", "v"}
+    rig = ({"bones": bones} if bones else {}) | ({"keys": keys} if keys else {}) | ({"slits": slits} if slits else {}) | ({"moods": moods} if moods else {}) | ({"corner": "off"} if d.get("corner") == "off" else {})
+    extra = set(d) - {"guest", "layers", "bones", "keys", "slits", "human", "starter", "v", "moods", "blink", "talk", "corner"}
     if extra:
         bad.append(f"모르는 항목입니다: {', '.join(sorted(extra))}")
     if bad:
@@ -1003,7 +1238,7 @@ def unpack(src, folder):
     gid = re.match(r'\s*Stage\.arrive\("([a-z]+)"', t)
     d = json.loads(t[t.index("{"):t.rindex("}") + 1])
     out = {"guest": gid[1] if gid else "rina", "layers": []}
-    out |= {k: d[k] for k in ("bones", "keys", "slits") if d.get(k)}
+    out |= {k: d[k] for k in ("bones", "keys", "slits", "moods", "corner") if d.get(k)}
     for n, l in enumerate(d["layers"], 1):
         names = []
         for i, u in enumerate(l.pop("imgs"), 1):
@@ -1047,7 +1282,7 @@ def cut(src, plan):
     print(out)
 
 
-def preview(src, editor, out=None, zoom=(640, 274, 1), heat=60):
+def preview(src, editor, out=None, zoom=(640, 274, 1), heat=60, face=False):
     """가만히, 네 방향 끝, 갑자기 멈춘 뒤를 찍습니다. 계산은 편집기와 같은 코드가 합니다."""
     try:
         from playwright.sync_api import sync_playwright
@@ -1060,13 +1295,13 @@ def preview(src, editor, out=None, zoom=(640, 274, 1), heat=60):
         b = p.chromium.launch(executable_path=os.environ.get("SCENE_CHROME"))  # 이미 있는 크롬을 쓰려면 SCENE_CHROME에 경로
         g = b.new_page()
         g.goto(pathlib.Path(editor).resolve().as_uri())
-        data = g.evaluate("""async ([t, [zx, zy, z], heat]) => { const pk = Stage.text2pack(t); await Promise.all(pk.layers.flatMap(l => l.imgs).map(u => Stage.img(u).decode()));
+        data = g.evaluate("""async ([t, [zx, zy, z], heat, face]) => { const pk = Stage.text2pack(t); await Promise.all(pk.layers.flatMap(l => l.imgs).map(u => Stage.img(u).decode()));
           const shots = [['가만히', 0, 0], ['왼쪽 끝', -1, 0], ['오른쪽 끝', 1, 0], ['위 끝', 0, 1], ['아래 끝', 0, -1], ['가운데로 돌아온 직후', 0, 0, 7], ['멈춘 뒤 1초', 0, 0, 60]], c = document.createElement('canvas'); c.width = 2560; c.height = 1290;
           const x = c.getContext('2d'), one = document.createElement('canvas'); one.width = 1280; one.height = 548; const g = one.getContext('2d'), tiny = document.createElement('canvas').getContext('2d'), s = {x: .5, y: .5, vx: 0, vy: 0, tx: .5, ty: .5, lag: .5, lagv: 0, lagy: .5, lagyv: 0, trustV: heat}; let T = 1;
           const step = () => { Stage.follow(s, 2200); T += 1 / 60; tiny.setTransform(.08, 0, 0, .08, 0, 0); Stage.draw(tiny, pk, s, T) }; // 중간은 작게 계산하고 찍을 때만 크게
           x.fillStyle = '#222'; x.fillRect(0, 0, c.width, c.height); shots.forEach(([n, X, Y, k], i) => { if (i == 5) { s.tx = 1; for (let q = 0; q < 40; q++) step() } s.tx = .5 + X / 2; s.ty = .5 + Y / 2;
             for (let q = 0; q < (k || 60); q++) step(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#4a4a4a'; g.fillRect(0, 0, 1280, 548); g.setTransform(z, 0, 0, z, 640 - zx * z, 274 - zy * z); T += 1e-4; Stage.draw(g, pk, s, T);
-            const px = (i % 3) * 854, py = Math.floor(i / 3) * 430; x.drawImage(one, px, py + 52, 844, 361); x.fillStyle = '#ffe08a'; x.font = '32px sans-serif'; x.fillText(n, px + 12, py + 38) }); return c.toDataURL() }""", [t, list(zoom), heat])
+            const px = (i % 3) * 854, py = Math.floor(i / 3) * 430; x.drawImage(one, px, py + 52, 844, 361); x.fillStyle = '#ffe08a'; x.font = '32px sans-serif'; x.fillText(n, px + 12, py + 38) }); if (face) { x.fillStyle = '#222'; x.fillRect(0, 0, c.width, c.height); const list = [[null, '원래 얼굴'], ...(pk.moods || []).map(m => [m.id, m.name]), ['blink', '눈 깜빡임'], ['talk', '말할 때']].slice(0, 9); list.forEach(([id, n], i) => { const h = {x: .5, y: .5, vx: 0, vy: 0, lag: .5, lagv: 0, lagy: .5, lagyv: 0, trustV: heat, sp: 0, hold: true, tr: {}, face: id == 'blink' || id == 'talk' ? null : id, blink: id == 'blink', talkNow: id == 'talk'}; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#4a4a4a'; g.fillRect(0, 0, 1280, 548); g.setTransform(z, 0, 0, z, 640 - zx * z, 274 - zy * z); Stage.draw(g, pk, h, 1); const px = (i % 3) * 854, py = Math.floor(i / 3) * 430; x.drawImage(one, px, py + 52, 844, 361); x.fillStyle = '#ffe08a'; x.font = '32px sans-serif'; x.fillText(n, px + 12, py + 38) }) } return c.toDataURL() }""", [t, list(zoom), heat, face])
         b.close()
     im = Image.open(io.BytesIO(base64.b64decode(data.split(",")[1])))
     im.save(out)
@@ -1109,6 +1344,7 @@ if __name__ == "__main__":
     elif len(a) == 3 and a[0] == "cut":
         cut(*a[1:])
     elif a[:1] == ["preview"]:
+        face, a = "--faces" in a, [q for q in a if q != "--faces"]
         o = dict(q[2:].split("=", 1) for q in a if q.startswith("--") and "=" in q)
         a = [q for q in a[1:] if not q.startswith("--")]
         try:
@@ -1116,6 +1352,6 @@ if __name__ == "__main__":
             assert len(zoom) == 3 and zoom[2] > 0 and not o and len(a) in (2, 3)
         except (ValueError, AssertionError):
             sys.exit(__doc__)
-        preview(*a, zoom=zoom, heat=heat)
+        preview(*a, zoom=zoom, heat=heat, face=face)
     else:
         sys.exit(__doc__)

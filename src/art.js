@@ -173,9 +173,9 @@ function scene(s,t){const D=SCENES[s.scene],cx=W/2;g.fillStyle='#120f12';R(0,0,W
  else{const X=v=>400+v*480,Y=v=>400-v*190,x=X(s.x),y=Y(s.y),q=1+Math.min(.35,Math.abs(s.vx)*.09);g.strokeStyle=C.cream;g.lineWidth=14;g.lineCap='round';g.beginPath();g.moveTo(x,y-50);g.quadraticCurveTo(x,y-110,X(s.lag),Y(s.lagy)-125);g.stroke();g.fillStyle=s.trust<35?'#6f86b8':s.trust<70?'#c98a5a':'#d9636b';el(x,y,62*q,62/q);
   g.fillStyle='#a9ab8f';g.font='16px Makcha,serif';g.textAlign='center';g.fillText('임시 그림',640,482)}
  g.restore();
- const m=s.mood,F=D.face,b=Math.min(170,(VR-VL)*.27),fx=VR-b-18,fy=18;g.save();g.beginPath();g.rect(fx,fy,b,b);g.clip();g.fillStyle=C.wall;R(fx,fy,b,b);const im=F&&ready(m>.3&&F.좋음||m<-.3&&F.싫음||F.기본);
+ if(!(pk&&pk.corner=='off')){const M=pk&&Mood.now(pk),m=s.mood,F=M&&M.pic?{기본:M.pic}:D.face,b=Math.min(170,(VR-VL)*.27),fx=VR-b-18,fy=18;g.save();g.beginPath();g.rect(fx,fy,b,b);g.clip();g.fillStyle=C.wall;R(fx,fy,b,b);const im=F&&ready(m>.3&&F.좋음||m<-.3&&F.싫음||F.기본);
  if(im)g.drawImage(im,fx,fy,b,b);else if(RIG[s.scene]){const c=puppet(s.scene,...pose(s.scene,s,t)),F=RIG[s.scene].face;if(c)g.drawImage(c,...F.map(v=>v*2),fx,fy+b*(1-F[3]/F[2])/2,b,b*F[3]/F[2])}else{g.translate(fx+b/2,fy+b*.56);g.scale(b/215,b/215);if(BACK[s.scene])BACK[s.scene]();faceOf(s.scene,m,s.lx,s.ly,(t%4.3)<.13,s.talking,t);FRONT[s.scene]()}g.restore();
- g.strokeStyle=C.cream;g.lineWidth=2;g.strokeRect(fx,fy,b,b);
+ g.strokeStyle=C.cream;g.lineWidth=2;g.strokeRect(fx,fy,b,b)}
  glass(s);if(s.wary>0){g.fillStyle=`rgba(30,50,90,${s.wary/260})`;R(0,0,W,548)}if(s.hint)arrows(cx,300)}
 /* 홀의 깊이. fx 0: 원본, 1: 어둡게만, 2: 깊이 연출
    멀수록 어둡고 흐리고 푸르게, 시선이 움직이면 가까운 것일수록 많이 밀립니다. */

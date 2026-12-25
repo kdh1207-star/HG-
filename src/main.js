@@ -29,7 +29,9 @@ function beat(){if(!K||K.over)return;K.time+=.5;const r=judge(),hard=(1+K.hard*.
  else if(r>0){V.trust=cl(V.trust+2.1);V.wary=cl(V.wary-.9);V.moodTo=V.trust>70?1:.6}
  else if(r<0){V.wary=cl(V.wary+3.4*hard);V.moodTo=V.wary>60?-1:-.6}else{V.trust=cl(V.trust+.5);V.moodTo=0}
  if(Math.floor(V.wary/20)>off)Sound.bulb();
- if(r&&K.time-K.said>=4.5){K.said=K.time;const T=K.lines||(V.dance?MOVE:TEMPER)[K.t=='all'?rnd(['slow','rest','wide']):K.t];line(rnd(r>0?T.good:T.bad),K.name)}
+ // 장면에서 표정이 막 바뀌면 그 반응의 말을 합니다
+ const pk=V.scene&&Stage.packs[V.scene],M=pk&&Mood.now(pk),turn=pk&&Mood.turned(pk);if(turn&&turn.say.length&&K.time-K.said>=2){K.said=K.time;line(rnd(turn.say),K.name)}
+ if(r&&K.time-K.said>=4.5){K.said=K.time;const T=K.lines||(V.dance?MOVE:TEMPER)[K.t=='all'?rnd(['slow','rest','wide']):K.t];line(rnd(M&&M.say.length?M.say:r>0?T.good:T.bad),K.name)}
  if(V.trust>=50&&K.pourBtn)K.pourBtn.disabled=false;
  if(V.wary>=100)K.end('left');else if(V.trust>=100)K.end('full')}
 G.beat=beat;

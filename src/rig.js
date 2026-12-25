@@ -5,6 +5,7 @@
    pack.slits: 가르기. {이름:96x96 칸} 칸마다 아래 4비트는 어느 쪽인지, 16 그림이 있는 칸, 32 이어진 곳(양쪽이 똑같이 움직임) */
 const Rig=(()=>{
 const N=96,K=48,MAX=.5,RAD=Math.PI/180,cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),TRACKS={breath:'숨쉬기',heat:'마음이 열린 정도',speed:'빠를 때',gate:'걸림'};
+const track=k=>k in TRACKS||k.startsWith('mo:');
 const bone=o=>Object.assign({id:'b'+Math.random().toString(36).slice(2,8),name:'뼈',x:640,y:274,a:-90,len:80,up:null,hz:0,dur:.35,sw:1},o);
 const tip=b=>[b.x+Math.cos(b.a*RAD)*b.len,b.y+Math.sin(b.a*RAD)*b.len];
 const pack8=a=>{let s='';for(const v of a)s+=String.fromCharCode(v&255);return btoa(s)},un8=(t,n)=>{const b=atob(t),a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=b.charCodeAt(i)||0;return a};
@@ -14,7 +15,7 @@ const I=[1,0,0,1,0,0],mul=(p,q)=>[p[0]*q[0]+p[2]*q[1],p[1]*q[0]+p[3]*q[1],p[0]*q
 const spin=(x,y,r,dx,dy)=>{const c=Math.cos(r*RAD),s=Math.sin(r*RAD);return[c,s,-s,c,x-c*x+s*y+dx,y-s*x-c*y+dy]};
 
 /* 자세표에서 지금 자세를 섞어 냅니다. */
-function mixKeys(pack,s){const X=cl(s.x*2-1,-1,1),Y=cl(s.y*2-1,-1,1),W=new Map(),ks=pack.keys||{},T=s.tr||{},put=(k,w)=>{if(ks[k]&&w>.0005)W.set(k,(W.get(k)||0)+w)};for(const k in TRACKS)put(k,T[k]||0);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const w=Math.max(0,1-Math.abs(X-a))*Math.max(0,1-Math.abs(Y-b)),k=a+','+b;if(a&&b&&!ks[k]){put(a+',0',w);put('0,'+b,w)}else put(k,w)}return[...W].map(([k,w])=>[ks[k],w])}
+function mixKeys(pack,s){const X=cl(s.x*2-1,-1,1),Y=cl(s.y*2-1,-1,1),W=new Map(),ks=pack.keys||{},T=s.tr||{},put=(k,w)=>{if(ks[k]&&w>.0005)W.set(k,(W.get(k)||0)+w)};for(const k in ks)if(track(k))put(k,T[k]||0);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const w=Math.max(0,1-Math.abs(X-a))*Math.max(0,1-Math.abs(Y-b)),k=a+','+b;if(a&&b&&!ks[k]){put(a+',0',w);put('0,'+b,w)}else put(k,w)}return[...W].map(([k,w])=>[ks[k],w])}
 const states=new WeakMap();
 // 뼈마다의 움직임(장면 좌표의 행렬). s.hold면 용수철 없이 그 자세 그대로
 function solve(pack,s,t){const bs=pack.bones||[];if(!bs.length&&!pack.keys)return null;const mix=mixKeys(pack,s),by=new Map(bs.map(b=>[b.id,b])),out=new Map();let S=states.get(pack);if(!S)states.set(pack,S={t,m:new Map()});const dt=Math.min(.1,Math.max(0,t-S.t)),jump=t-S.t<0||t-S.t>.4;S.t=t;
@@ -46,7 +47,7 @@ function auto(pack,l,w,h,im){const bs=users(pack,l),key=[slit(pack,l)?'s'+sid(sl
  for(let r=0;r<6;r++)W=W.map(a=>{const c=new Float32Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;let s=a[i]*3,n=3;for(const j of[x?i-1:-1,x<N-1?i+1:-1,y?i-N:-1,y<N-1?i+N:-1])if(j>=0&&!wall(C[i],C[j])){s+=a[j];n++}c[i]=s/n}return c});W=extend(W,C,slit(pack,l)?l.sd:0);bs.forEach((b,j)=>{const a=out.get(b.id);for(let i=0;i<N*N;i++)a[i]=Math.round(W[j][i]*255)});return out})}
 // 손으로 칠한 것이 있으면 그것을, 없으면 자동으로 나눈 것을 씁니다
 const hand=t=>typeof t=='string'?hands(t,()=>un8(t,N*N)):t||NONE,NONE=new Uint8Array(N*N);
-function weights(pack,l,w,h,im){return l.wt?new Map(users(pack,l).map(b=>[b.id,hand(l.wt[b.id])])):auto(pack,l,w,h,im)}
+function weights(pack,l,w,h,im){if(l.wb){l=l.wb;im=Stage.img(l.imgs[0])}return l.wt?new Map(users(pack,l).map(b=>[b.id,hand(l.wt[b.id])])):auto(pack,l,w,h,im)}
 const tap=(a,n,u,v)=>{const x=cl(u*n-.5,0,n-1.001),y=cl(v*n-.5,0,n-1.001),i=x|0,j=y|0,f=x-i,g=y-j,p=j*n+i;return(a[p]*(1-f)+a[p+1]*f)*(1-g)+(a[p+n]*(1-f)+a[p+n+1]*f)*g};
 // 한 점에서 뼈들의 움직임을 섞은 행렬
 function blend(W,sol,u,v){let s=0;const o=[0,0,0,0,0,0];for(const[id,a]of W){const w=tap(a,N,u,v);if(w<1)continue;const m=sol.m.get(id);if(!m)continue;s+=w;for(let i=0;i<6;i++)o[i]+=m[i]*w}return s<1?I:o.map(q=>q/s)}
@@ -69,5 +70,5 @@ function paint(ctx,pack,l,w,h,im,sol,m,alpha,extra,quality=1){const o=gl();if(!o
 /* 불러온 값 검사 */
 const num=(v,a,b,d)=>typeof v=='number'&&isFinite(v)?cl(v,a,b):d;
 function clean(p,o){const bs=(p&&Array.isArray(p.bones)?p.bones:[]).filter(b=>b&&typeof b.id=='string').slice(0,40),ids=new Set(bs.map(b=>b.id));if(bs.length)o.bones=bs.map(b=>bone({id:b.id,name:String(b.name||'뼈').slice(0,40),x:num(b.x,-4e3,4e3,640),y:num(b.y,-4e3,4e3,274),a:num(b.a,-3600,3600,-90),len:num(b.len,2,3e3,80),up:ids.has(b.up)&&b.up!=b.id?b.up:null,hz:num(b.hz,0,8,0),dur:num(b.dur,0,1,.35),sw:num(b.sw,0,3,1)}));
- const ks={};if(p&&p.keys&&typeof p.keys=='object')for(const k in p.keys){if(!(k in TRACKS)&&!/^(-1|0|1),(-1|0|1)$/.test(k))continue;const q=p.keys[k]||{},n={b:{},m:{}};for(const i in q.b||{})if(ids.has(i)&&Array.isArray(q.b[i]))n.b[i]=[num(q.b[i][0],-360,360,0),num(q.b[i][1],-900,900,0),num(q.b[i][2],-900,900,0)];for(const i in q.m||{})if(typeof q.m[i]=='string')n.m[i]=q.m[i];ks[k]=n}if(Object.keys(ks).length)o.keys=ks;const sl={};if(p&&p.slits&&typeof p.slits=='object')for(const k in p.slits)if(typeof p.slits[k]=='string'&&p.slits[k].length==N*N/3*4)sl[k]=p.slits[k];if(Object.keys(sl).length)o.slits=sl;return o}
-return{cells,slit,auto,mixKeys,hand,N,K,MAX,TRACKS,bone,tip,solve,weights,users,uses,mover,skin,paint,place,unplace,shape,unshape,pack8,un8,clean,mul,go,spin,grid,tap,I}})();
+ const ks={};if(p&&p.keys&&typeof p.keys=='object')for(const k in p.keys){if(!(k in TRACKS)&&!/^mo:[\w-]{1,24}$/.test(k)&&!/^(-1|0|1),(-1|0|1)$/.test(k))continue;const q=p.keys[k]||{},n={b:{},m:{}};for(const i in q.b||{})if(ids.has(i)&&Array.isArray(q.b[i]))n.b[i]=[num(q.b[i][0],-360,360,0),num(q.b[i][1],-900,900,0),num(q.b[i][2],-900,900,0)];for(const i in q.m||{})if(typeof q.m[i]=='string')n.m[i]=q.m[i];ks[k]=n}if(Object.keys(ks).length)o.keys=ks;const sl={};if(p&&p.slits&&typeof p.slits=='object')for(const k in p.slits)if(typeof p.slits[k]=='string'&&p.slits[k].length==N*N/3*4)sl[k]=p.slits[k];if(Object.keys(sl).length)o.slits=sl;return o}
+return{track,cells,slit,auto,mixKeys,hand,N,K,MAX,TRACKS,bone,tip,solve,weights,users,uses,mover,skin,paint,place,unplace,shape,unshape,pack8,un8,clean,mul,go,spin,grid,tap,I}})();
