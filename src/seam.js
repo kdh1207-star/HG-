@@ -10,7 +10,10 @@ function find(im,M,W,H,wide,bone){const N=Rig.N,z=Math.min(1,1200/H),w=Math.max(
  // 고른 곳 바깥의 가느다란 띠(팔의 윤곽선)와 떨어진 부스러기는 고른 쪽으로 보냅니다
  const rest=i=>!A[i]&&solid(i),inD=dist(w,h,i=>!rest(i)||i%w==0||i%w==w-1||i<w||i>=n-w),core=dist(w,h,i=>inD[i]>rho),keep=new Uint8Array(n);for(let i=0;i<n;i++)keep[i]=rest(i)&&core[i]<=rho+1.5?1:0;
  const nearA=dist(w,h,i=>A[i]),seen=new Uint8Array(n);for(let i=0;i<n;i++)if(keep[i]&&!seen[i]){const q=[i];seen[i]=1;let touch=false;for(let k=0;k<q.length;k++){const j=q[k],x=j%w;if(nearA[j]<rho*2.5)touch=true;for(const o of[x?j-1:-1,x<w-1?j+1:-1,j-w,j+w])if(o>=0&&o<n&&keep[o]&&!seen[o]){seen[o]=1;q.push(o)}}if(touch&&q.length<area*.04)for(const j of q)keep[j]=0}
- const body=dist(w,h,i=>keep[i]),mine=i=>solid(i)&&!keep[i]&&(A[i]||nearA[i]<rho*4+2);
+ const own=new Uint8Array(n);for(let i=0;i<n;i++)own[i]=solid(i)&&!keep[i]&&(A[i]||nearA[i]<rho*4+2)?1:0;
+ // 고른 쪽에 묻어온 부스러기와 가느다란 선(옆에 있던 다른 윤곽선)은 돌려줍니다. 고른 쪽 자기 윤곽선은 두꺼운 몸통에 붙어 있어 남습니다
+ {const t=dist(w,h,i=>!own[i]),fat=dist(w,h,i=>t[i]>rho);for(let i=0;i<n;i++)if(own[i]&&fat[i]>rho*2.2){own[i]=0;keep[i]=1}}
+ const body=dist(w,h,i=>keep[i]),mine=i=>own[i];
  // 몸과 맞닿은 테두리의 점마다 가로질러 읽습니다
  const B=new Float32Array(n);for(let i=0;i<n;i++)B[i]=mine(i)?1:0;for(let k=0;k<2;k++)for(const[st,len,o,c]of[[1,w,w,h],[w,h,1,w]]){const t=Float32Array.from(B),r=4;for(let j=0;j<c;j++){let s=0;const at=i=>t[j*o+cl(i,0,len-1)*st];for(let i=-r;i<=r;i++)s+=at(i);for(let i=0;i<len;i++){B[j*o+i*st]=s/(2*r+1);s+=at(i+r+1)-at(i-r)}}}
  const R=Math.max(3,Math.round(h*.008)),pts=[];for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(!mine(i)||body[i]>1.1)continue;let gx=B[i+1]-B[i-1],gy=B[i+w]-B[i-w];const L=Math.hypot(gx,gy);if(L<1e-5)continue;gx/=L;gy/=L;const lo=[255,255,255],hi=[0,0,0];for(let k=-R;k<=R;k++){const X=Math.round(x+gx*k),Y=Math.round(y+gy*k);if(X<0||Y<0||X>=w||Y>=h)continue;const j=(Y*w+X)*4;if(I[j+3]<128)continue;for(let c=0;c<3;c++){lo[c]=Math.min(lo[c],I[j+c]);hi[c]=Math.max(hi[c],I[j+c])}}pts.push([x,y,Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])<62])}
@@ -24,5 +27,6 @@ function find(im,M,W,H,wide,bone){const N=Rig.N,z=Math.min(1,1200/H),w=Math.max(
  const cells=new Uint8Array(N*N),pad=2.2*Math.max(w,h)/N;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=Math.min(h-1,Math.floor((y+.5)/N*h))*w+Math.min(w-1,Math.floor((x+.5)/N*w));cells[y*N+x]=(body[i]>nearA[i]||mine(i)?1:0)|(D[i]<r+pad?2:0)}
  // 고른 쪽에 남길 그림과, 몸 쪽에서 지울 그림. 몸과 맞닿은 윤곽선은 양쪽이 하나씩 갖습니다
  const line=h*.0045,[a,x]=canvas(w,h),[b,y]=canvas(w,h),da=x.createImageData(w,h),db=y.createImageData(w,h),bd=dist(w,h,mine),air=dist(w,h,i=>!solid(i));for(let i=0;i<n;i++){const l=I[i*4]*.3+I[i*4+1]*.59+I[i*4+2]*.11;da.data[i*4+3]=mine(i)||!solid(i)&&body[i]>nearA[i]?255:l<80&&bd[i]<=h*.0018&&air[i]>line*2.5?255:0;db.data[i*4+3]=keep[i]||nearA[i]>rho*4+2?0:255*(1-Math.max(body[i]<line&&l<95&&air[i]>line*2.5?1:0,cl((1.2-body[i])/.4)*(l<150?1:.25),cl((r-D[i])/2)))}x.putImageData(da,0,0);y.putImageData(db,0,0);
- const up=(c,q)=>{const[o,x]=canvas(W,H);x.filter=`blur(${(.45/z).toFixed(2)}px)`;x.drawImage(c,0,0,W,H);x.filter='none';if(q)x.drawImage(q,0,0,W,H);return o};return{cells,gone:up(b),part:up(a),seam:S,pts,z}}
+ const[f,v]=canvas(w,h),df=v.createImageData(w,h);for(let i=0;i<n;i++)df.data[i*4+3]=255*cl((air[i]-h*.012)/(h*.012));v.putImageData(df,0,0); // 바깥과 맞닿은 끝은 메우지 않습니다
+ const up=(c,q)=>{const[o,x]=canvas(W,H);x.filter=`blur(${(.45/z).toFixed(2)}px)`;x.drawImage(c,0,0,W,H);x.filter='none';if(q)x.drawImage(q,0,0,W,H);return o};return{cells,gone:up(b),part:up(a),inner:up(f),seam:S,pts,z}}
 return{find}})();

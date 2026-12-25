@@ -20,7 +20,7 @@ NUM = dict(x=(-2000, 3000), y=(-2000, 3000), px=(-5, 5), py=(-5, 5), w=(4, 4000)
            give=(0, 60), deep=(10, 500), side=(0, 1), pull=(0, 200), dim=(0, 1), js=(.005, .2), den=(8, 90))
 FLAGS = {"mix", "out", "hide", "hid", "rig"}
 DRIVES = {"far", "up", "dn", "lf", "rt", "x", "y", "speed", "heat", "time", "gate", "press", "in"}
-OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "mouth", "soft", "cut", "bs", "wt", "sp", "side"}
+OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "mouth", "soft", "cut", "bs", "wt", "sp", "sd"}
 TRACKS = {"breath", "heat", "speed", "gate"}
 K, REACH = 48, .5  # 모양 손보기의 칸 수와 가장 멀리 미는 거리. src/rig.js와 같아야 합니다
 is_num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
