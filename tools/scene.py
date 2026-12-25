@@ -20,7 +20,7 @@ NUM = dict(x=(-2000, 3000), y=(-2000, 3000), px=(-5, 5), py=(-5, 5), w=(4, 4000)
            give=(0, 60), deep=(10, 500), side=(0, 1), pull=(0, 200), dim=(0, 1), js=(.005, .2), den=(8, 90))
 FLAGS = {"mix", "out", "hide", "hid", "rig"}
 DRIVES = {"far", "up", "dn", "lf", "rt", "x", "y", "speed", "heat", "time", "gate", "press", "in"}
-OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "mouth", "soft", "cut", "bs", "wt"}
+OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "mouth", "soft", "cut", "bs", "wt", "sp", "side"}
 TRACKS = {"breath", "heat", "speed", "gate"}
 K, REACH = 48, .5  # 모양 손보기의 칸 수와 가장 멀리 미는 거리. src/rig.js와 같아야 합니다
 is_num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
@@ -119,12 +119,14 @@ def skeleton(d, layers, sizes, bad):
             else:
                 o["m"][i] = v if isinstance(v, str) else sculpt(v, 1 / sizes[i] / by[i].get("tall", 1), f"자세 {k}", bad)
     for l in layers:
+        if l.get("sp") and l["sp"] not in d.get("slits", {}):
+            bad.append(f"{l['name']}: sp가 가리키는 가르기가 slits에 없습니다. 가르기는 편집기에서 합니다")
         for i in l.get("bs") or []:
             if i not in ids:
                 bad.append(f"{l['name']}: bs에 적은 뼈가 없습니다: {i}")
     if len(ids) < len(d.get("bones", [])):
         bad.append("id가 겹치는 뼈가 있습니다")
-    return ({"bones": bones} if bones else {}) | ({"keys": keys} if keys else {})
+    return ({"bones": bones} if bones else {}) | ({"keys": keys} if keys else {}) | ({"slits": d["slits"]} if d.get("slits") else {})
 
 
 def hook(l, o, sizes):
@@ -259,7 +261,7 @@ def unpack(src, folder):
     gid = re.match(r'\s*Stage\.arrive\("([a-z]+)"', t)
     d = json.loads(t[t.index("{"):t.rindex("}") + 1])
     out = {"guest": gid[1] if gid else "rina", "layers": []}
-    out |= {k: d[k] for k in ("bones", "keys") if d.get(k)}
+    out |= {k: d[k] for k in ("bones", "keys", "slits") if d.get(k)}
     for n, l in enumerate(d["layers"], 1):
         names = []
         for i, u in enumerate(l.pop("imgs"), 1):
