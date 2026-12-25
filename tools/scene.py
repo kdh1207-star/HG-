@@ -7,7 +7,7 @@
   python3 scene.py preview rina.js 편집기.html  움직이는 모습을 여러 장면으로 찍어 한 장에 모은다 (playwright 필요)
 
 필요: pip install pillow"""
-import base64, io, json, math, mimetypes, os, pathlib, re, sys
+import base64, io, json, math, mimetypes, os, pathlib, re, struct, sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1280, 548
@@ -17,10 +17,12 @@ NUM = dict(x=(-2000, 3000), y=(-2000, 3000), px=(-5, 5), py=(-5, 5), w=(4, 4000)
            mx=(-1000, 1000), my=(-1000, 1000), rot=(-360, 360), lag=(0, 1.5), br=(0, 20), gx=(-1, 1), gy=(-1, 1), fa=(-1, 1),
            wob=(0, 4), hz=(.8, 6), dur=(0, 1), vol=(0, 1.5), va=(0, 1), vb=(0, 1),
            tx=(-1, 2), ty=(-1, 2), ex=(-1, 2), ey=(-1, 2), ga=(-360, 360), near=(5, 400), gw=(5, 400), hard=(0, 220),
-           give=(0, 60), deep=(10, 500), side=(0, 1), pull=(0, 200), dim=(0, 1))
-FLAGS = {"mix", "out", "hide", "hid"}
+           give=(0, 60), deep=(10, 500), side=(0, 1), pull=(0, 200), dim=(0, 1), js=(.005, .2), den=(8, 90))
+FLAGS = {"mix", "out", "hide", "hid", "rig"}
 DRIVES = {"far", "up", "dn", "lf", "rt", "x", "y", "speed", "heat", "time", "gate", "press", "in"}
-OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "mouth", "soft", "cut"}
+OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "mouth", "soft", "cut", "bs", "wt"}
+TRACKS = {"breath", "heat", "speed", "gate"}
+K, REACH = 48, .5  # 모양 손보기의 칸 수와 가장 멀리 미는 거리. src/rig.js와 같아야 합니다
 is_num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
@@ -50,6 +52,79 @@ def paint(spots, ratio, name, bad):
                 d = math.hypot(((x + .5) / n - p["u"]) * ratio, (y + .5) / n - p["v"]) / p["r"]
                 a[y * n + x] = max(a[y * n + x], round(255 * p.get("s", 1) * smooth(d, .3)))
     return base64.b64encode(bytes(a)).decode() if any(a) else None
+
+
+def sculpt(spots, ratio, where, bad):
+    """모양 손보기. [{"u","v","r","dx","dy"}] 자리(그림 안 0~1)를 dx, dy(그림 높이의 비율)만큼 밉니다."""
+    a = [0.0] * (K * K * 2)
+    for p in spots:
+        if not all(is_num(p.get(k)) for k in ("u", "v", "r", "dx", "dy")) or p["r"] <= 0:
+            bad.append(f"{where}: 밀기는 u, v, r, dx, dy 숫자가 모두 있어야 합니다: {p}")
+            continue
+        for i in range(K * K):
+            d = math.hypot(((i % K + .5) / K - p["u"]) * ratio, (i // K + .5) / K - p["v"]) / p["r"]
+            if d < 1:
+                a[i * 2] += p["dx"] * (1 - d * d) ** 2
+                a[i * 2 + 1] += p["dy"] * (1 - d * d) ** 2
+    return base64.b64encode(struct.pack(f"<{len(a)}h", *(round(max(-1, min(1, v / REACH)) * 32767) for v in a))).decode()
+
+
+def skeleton(d, layers, sizes, bad):
+    """뼈와 자세표. from/to는 on 조각의 그림 안 0~1, 또는 x y a len을 장면 좌표로 바로 적습니다."""
+    by, bones, ids = {l["id"]: l for l in layers}, [], {b.get("id") for b in d.get("bones", [])}
+    for n, b in enumerate(d.get("bones", []), 1):
+        name = b.get("name") or b.get("id") or f"뼈 {n}"
+        b = {**b, "name": name}
+        if not isinstance(b.get("id"), str):
+            bad.append(f"뼈 {name}: id가 필요합니다")
+        if "from" in b or "to" in b:
+            l = by.get(b.pop("on", None)) or next((q for q in layers if q.get("rig")), None)
+            p, q = b.pop("from", None), b.pop("to", None)
+            if not l or not all(isinstance(v, list) and len(v) == 2 and all(map(is_num, v)) for v in (p, q)):
+                bad.append(f"뼈 {name}: from과 to는 [u, v]이고, on은 rig가 true인 조각의 id여야 합니다")
+                continue
+            w, t = l.get("w", 300), math.radians(l.get("r", 0))
+            h = w * sizes[l["id"]] * l.get("tall", 1)
+            def at(uv):
+                x, y = (uv[0] - l.get("px", .5)) * w, (uv[1] - l.get("py", .5)) * h
+                return l.get("x", 640) + x * math.cos(t) - y * math.sin(t), l.get("y", 274) + x * math.sin(t) + y * math.cos(t)
+            (x0, y0), (x1, y1) = at(p), at(q)
+            b |= {"x": round(x0, 2), "y": round(y0, 2), "a": round(math.degrees(math.atan2(y1 - y0, x1 - x0)), 2), "len": round(math.hypot(x1 - x0, y1 - y0), 2)}
+        for k, (lo, hi) in dict(x=(-4000, 4000), y=(-4000, 4000), a=(-3600, 3600), len=(2, 3000)).items():
+            if not is_num(b.get(k)) or not lo <= b[k] <= hi:
+                bad.append(f"뼈 {name}: from과 to를 적거나, {k}를 {lo}~{hi} 숫자로 적어야 합니다")
+        for k, v, lo, hi in (("hz", 0, 0, 8), ("dur", .35, 0, 1), ("sw", 1, 0, 3)):
+            if not is_num(b.setdefault(k, v)) or not lo <= b[k] <= hi:
+                bad.append(f"뼈 {name}: {k}는 {lo}~{hi} 사이여야 합니다: {b[k]}")
+        b.setdefault("up", None)
+        if b["up"] and (b["up"] not in ids or b["up"] == b.get("id")):
+            bad.append(f"뼈 {name}: up이 가리키는 뼈가 없습니다: {b['up']}")
+        extra = set(b) - {"id", "name", "x", "y", "a", "len", "up", "hz", "dur", "sw"}
+        if extra:
+            bad.append(f"뼈 {name}: 모르는 항목입니다: {', '.join(sorted(extra))}")
+        bones.append(b)
+    keys = {}
+    for k, q in d.get("keys", {}).items():
+        if k not in TRACKS and not re.fullmatch(r"(-1|0|1),(-1|0|1)", k):
+            bad.append(f"자세 {k}: 이름은 '1,0' 꼴이거나 {', '.join(sorted(TRACKS))}여야 합니다")
+        o = keys[k] = {"b": {}, "m": {}}
+        for i, v in q.get("b", {}).items():
+            v = [v, 0, 0] if is_num(v) else v
+            if i not in ids or not (isinstance(v, list) and len(v) == 3 and all(map(is_num, v))):
+                bad.append(f"자세 {k}: {i}는 있는 뼈의 id여야 하고, 값은 각도 또는 [각도, 가로, 세로]여야 합니다: {v}")
+            o["b"][i] = v
+        for i, v in q.get("m", {}).items():
+            if i not in by:
+                bad.append(f"자세 {k}: m에 적은 조각이 없습니다: {i}")
+            else:
+                o["m"][i] = v if isinstance(v, str) else sculpt(v, 1 / sizes[i] / by[i].get("tall", 1), f"자세 {k}", bad)
+    for l in layers:
+        for i in l.get("bs") or []:
+            if i not in ids:
+                bad.append(f"{l['name']}: bs에 적은 뼈가 없습니다: {i}")
+    if len(ids) < len(d.get("bones", [])):
+        bad.append("id가 겹치는 뼈가 있습니다")
+    return ({"bones": bones} if bones else {}) | ({"keys": keys} if keys else {})
 
 
 def hook(l, o, sizes):
@@ -168,10 +243,11 @@ def pack(src, out=None):
     for l in [] if bad else layers:
         if l.get("to"):
             hook(l, by[l["to"]], sizes)
+    rig = {} if bad else skeleton(d, layers, sizes, bad)
     if bad:
         sys.exit("고칠 곳이 있습니다.\n- " + "\n- ".join(bad))
     out = pathlib.Path(out or src.with_name(gid + ".js"))
-    body = json.dumps({"v": 1, "layers": layers}, ensure_ascii=False)
+    body = json.dumps({"v": 1, "layers": layers, **rig}, ensure_ascii=False)
     out.write_text(f"Stage.arrive({json.dumps(gid)},{body});\n", "utf-8")
     print(f"{out} ({out.stat().st_size // 1024}KB), 조각 {len(layers)}개")
 
@@ -181,8 +257,10 @@ def unpack(src, folder):
     f = pathlib.Path(folder)
     f.mkdir(parents=True, exist_ok=True)
     gid = re.match(r'\s*Stage\.arrive\("([a-z]+)"', t)
+    d = json.loads(t[t.index("{"):t.rindex("}") + 1])
     out = {"guest": gid[1] if gid else "rina", "layers": []}
-    for n, l in enumerate(json.loads(t[t.index("{"):t.rindex("}") + 1])["layers"], 1):
+    out |= {k: d[k] for k in ("bones", "keys") if d.get(k)}
+    for n, l in enumerate(d["layers"], 1):
         names = []
         for i, u in enumerate(l.pop("imgs"), 1):
             m = re.match(r"data:image/(\w+);base64,(.*)", u, re.S)
@@ -231,7 +309,7 @@ def cut(src, plan):
         # 이음새 근처만 메웁니다. 전부 메우면 조각이 움직일 때 뒤에 허연 자국이 보입니다
         near = c.get("fill", .06)
         if near:
-            z = max(1, H0 // 100)
+            z = max(1, H0 // 400)
             seam = left.getchannel("A").resize((max(1, W0 // z), max(1, H0 // z)), Image.BOX).filter(ImageFilter.MaxFilter(max(1, round(H0 * near / z)) * 2 + 1))
             reach = seam.resize((W0, H0), Image.BICUBIC).filter(ImageFilter.GaussianBlur(z / 2)).point(lambda v: max(0, min(255, (v - 96) * 4)))
             back.putalpha(ImageChops.multiply(alpha, reach))
