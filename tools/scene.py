@@ -18,8 +18,9 @@ NUM = dict(x=(-2000, 3000), y=(-2000, 3000), px=(-5, 5), py=(-5, 5), w=(4, 4000)
            mx=(-1000, 1000), my=(-1000, 1000), rot=(-360, 360), lag=(0, 1.5), br=(0, 20), gx=(-1, 1), gy=(-1, 1), fa=(-1, 1),
            wob=(0, 4), hz=(.8, 6), dur=(0, 1), vol=(0, 1.5), va=(0, 1), vb=(0, 1),
            tx=(-1, 2), ty=(-1, 2), ex=(-1, 2), ey=(-1, 2), ga=(-360, 360), near=(5, 400), gw=(5, 400), hard=(0, 220),
-           give=(0, 60), deep=(10, 900), side=(0, 1), pull=(0, 200), dim=(0, 1), js=(.005, .2), den=(8, 90), gt=(-70, 70), turn=(0, 1), bend=(0, 1), grip=(0, 1), squash=(0, 1))
-FLAGS = {"mix", "out", "hide", "hid", "rig"}
+           give=(0, 60), deep=(10, 900), side=(0, 1), pull=(0, 200), dim=(0, 1), js=(.005, .2), den=(8, 90), gt=(-70, 70), turn=(0, 1), bend=(0, 1), grip=(0, 1), squash=(0, 1),
+           flex=(0, 1), fr=(10, 300), fd=(0, 1), fb=(1, 30))
+FLAGS = {"mix", "out", "hide", "hid", "rig", "ride"}
 DRIVES = {"far", "up", "dn", "lf", "rt", "x", "y", "speed", "heat", "time", "gate", "press", "in"}
 OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "mouth", "soft", "cut", "bs", "wt", "sp", "sd", "split", "erase", "influence", "way", "mo", "no", "fx", "wl"}
 TRACKS = {"breath", "heat", "speed", "gate"}
@@ -1183,6 +1184,7 @@ def pack(src, out=None):
             bad.append(f"{l['name']}: up이 서로 물려 있습니다")
     for l in [] if bad else layers:
         if l.get("to"):
+            l.setdefault("flex", 0 if l.get("squash") else 1)  # 따로 안 적으면 뚜껑이 아니라 병목이 변합니다
             own = "deep" in l
             hook(l, by[l["to"]], sizes)
             if l.get("way") and not own: # 길이를 안 적으면 길 끝까지
