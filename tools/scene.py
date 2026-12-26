@@ -1,11 +1,15 @@
 """장면 파일 도구. 그림과 숫자(JSON)를 편집기가 여는 .js 하나로 묶거나, 다시 풀어냅니다.
 
-  python3 scene.py grid    그림.png            그림 위에 0~1 눈금을 그린 확인용 그림을 만든다 (자리 읽기)
+  python3 scene.py grid    그림.png [--zoom=u,v,배율]   0~1 눈금을 그린 확인용 그림을 만든다. 확대하면 눈금도 촘촘해진다 (자리 읽기)
   python3 scene.py pack    장면.json [rina.js]  JSON과 그림들을 묶는다. 가르기, 지우개, 영향 칠하기도 여기서 한다
+  python3 scene.py show    rina.js  조각 [--zoom=u,v,배율] [--bone=뼈]
+                                               적은 뼈, 핀, 입구, 길, 너비를 그림 위에 그려 보여 준다. --bone은 그 뼈가 움직이는 범위 (자리 확인)
   python3 scene.py unpack  rina.js  폴더        .js를 JSON과 그림 파일로 푼다
   python3 scene.py cut     그림.png 자리.json   그림을 조각으로 오려 내고 빈자리를 메운다
   python3 scene.py preview rina.js 편집기.html [결과.png] [--zoom=가로,세로,배율] [--heat=0~100] [--faces]
                                                움직이는 모습을 여러 장면으로 찍어 한 장에 모은다. --faces는 표정마다 한 장씩 (playwright 필요)
+  python3 scene.py preview rina.js 편집기.html [결과.png] --gate=조각 [--open] [--zoom=...]
+                                               걸리는 조각을 저절로 끼웠다 빼며 아홉 장면을 찍고, 깊이와 벌어진 정도를 숫자로 알려 준다. --open은 속까지 보이게
 
 필요: pip install pillow numpy"""
 import base64, heapq, io, json, math, mimetypes, os, pathlib, re, struct, sys
@@ -804,12 +808,15 @@ def points(l):
     return [{"u": q[0], "v": q[1], "w": q[2] if len(q) > 2 else l.get("gw", 70)} if isinstance(q, list) else {"w": l.get("gw", 70), **q} for q in l["way"]]
 
 
-def way_len(l, o, sizes):
-    """휜 길의 길이(src/stage.js의 wayOf)"""
+def way_line(l, o, sizes):
+    """길을 이루는 점들 (가로, 세로, 너비), 장면 좌표. src/stage.js의 wayOf와 같습니다"""
     f, n = place(full(o), tall(o, sizes)), (math.cos(math.radians(l["ga"])), math.sin(math.radians(l["ga"])))
-    P = [f(l.get("ex", .5), l.get("ey", .5))] + [f(q["u"], q["v"]) for q in l["way"]]
+    P, W = [f(l.get("ex", .5), l.get("ey", .5))], [l.get("gw", 70)] + [q["w"] for q in l.get("way") or []]
+    if not l.get("way"):
+        return [(*P[0], W[0]), (P[0][0] + n[0] * l.get("deep", 180), P[0][1] + n[1] * l.get("deep", 180), W[0])]
+    P += [f(q["u"], q["v"]) for q in l["way"]]
     g = math.dist(P[0], P[1])
-    Q, total, last = [(P[0][0] - n[0] * g, P[0][1] - n[1] * g)] + P, 0, P[0]
+    Q, out = [(P[0][0] - n[0] * g, P[0][1] - n[1] * g)] + P, [(*P[0], W[0])]
     for i in range(len(P) - 1):
         a, p, q, r = Q[i], Q[i + 1], Q[i + 2], Q[i + 3] if i + 3 < len(Q) else None
         def T(x, z):
@@ -823,9 +830,37 @@ def way_len(l, o, sizes):
         for j in range(1, 25):
             t = j / 24
             h = 2 * t ** 3 - 3 * t * t + 1, t ** 3 - 2 * t * t + t, -2 * t ** 3 + 3 * t * t, t ** 3 - t * t
-            now = tuple(h[0] * p[m] + h[1] * u[m] + h[2] * q[m] + h[3] * v[m] for m in (0, 1))
-            total, last = total + math.dist(last, now), now
-    return round(min(900, max(10, total)))
+            out.append((*(h[0] * p[m] + h[1] * u[m] + h[2] * q[m] + h[3] * v[m] for m in (0, 1)), W[i] + (W[i + 1] - W[i]) * t * t * (3 - 2 * t)))
+    return out
+
+
+def way_len(l, o, sizes):
+    P = way_line(l, o, sizes)
+    return round(min(900, max(10, sum(math.dist(a[:2], b[:2]) for a, b in zip(P, P[1:])))))
+
+
+def girth(l, o, sizes):
+    """걸리는 조각의 굵기와 입구의 너비, 둘 다 들어가는 방향에 수직으로 잰 장면 점"""
+    t = math.radians(l["ga"])
+    side = lambda P: (lambda s: max(s) - min(s))([-x * math.sin(t) + y * math.cos(t) for x, y in P])
+    a = decode(l["imgs"][0]).getchannel("A").resize((128, 128), Image.BOX).load()
+    f, g = place(full(l), tall(l, sizes)), place(full(o), tall(o, sizes))
+    P = [f((x + i) / 128, (y + j) / 128) for y in range(128) for x in range(128) if a[x, y] > 110 for i, j in ((0, 0), (1, 1), (0, 1), (1, 0))]
+    return side(P) if P else 0, side([g(*m) for m in l["mouth"]]) if l.get("mouth") else l.get("gw", 70)
+
+
+def fits(l, o, sizes):
+    """걸림이 뜻대로 될지 숫자로 미리 알려 줍니다"""
+    q, (a, b) = full(l), girth(l, o, sizes)
+    e, flex = (a - b) / 2, l.get("flex", 0)
+    say = f"뚜껑이 {-e * 2:.0f}점 가늘어 벌어지지 않습니다" if e <= .5 else f"병목이 양쪽으로 {e * flex:.0f}점씩 벌어집니다" if flex else "좁은 곳에서 뚜껑이 눌립니다" if l.get("way") and l.get("squash") else f"양쪽 {e:.0f}점씩 벽을 뚫고 나옵니다. flex를 1로 하세요"
+    print(f"걸림 {l['name']} → {o['name']}: 굵기 {a:.0f}, 입구 {b:.0f}. {say}")
+    if not l.get("up") and not l.get("rig") and not l.get("lag"):
+        T, E, n = place(q, tall(l, sizes))(q["tx"], q["ty"]), place(full(o), tall(o, sizes))(q["ex"], q["ey"]), (math.cos(math.radians(q["ga"])), math.sin(math.radians(q["ga"])))
+        for i, k, name in ((0, "mx", "가로"), (1, "my", "세로")):
+            need = abs(E[i] + n[i] * q["deep"] - T[i])
+            if need > abs(q[k]) + 4:
+                print(f"  마우스를 {name}로 끝까지 끌어도 {need - abs(q[k]):.0f}점 모자랍니다. {k}를 {math.ceil(need / 10) * 10} 이상으로 하거나 deep을 줄이세요")
 
 
 # ---------- 표정 ----------
@@ -1039,11 +1074,11 @@ def erase(im, strokes, where, bad):
     return im
 
 
-def oval(m):
-    """병목을 타원으로. {"u","v","ru","rv","r"}"""
-    t = math.radians(m.get("r", 0))
-    return [[round(m["u"] + m["ru"] * math.cos(i / 36 * math.tau) * math.cos(t) - m["rv"] * math.sin(i / 36 * math.tau) * math.sin(t), 4),
-             round(m["v"] + m["ru"] * math.cos(i / 36 * math.tau) * math.sin(t) + m["rv"] * math.sin(i / 36 * math.tau) * math.cos(t), 4)] for i in range(36)]
+def oval(m, ratio):
+    """병목을 타원으로. {"u","v","ru","rv","r"}. ratio: 상대 그림의 세로/가로. 돌리기는 실제 모양 그대로"""
+    t, R = math.radians(m.get("r", 0)), ratio
+    return [[round(m["u"] + m["ru"] * math.cos(i / 36 * math.tau) * math.cos(t) - m["rv"] * R * math.sin(i / 36 * math.tau) * math.sin(t), 4),
+             round(m["v"] + m["ru"] / R * math.cos(i / 36 * math.tau) * math.sin(t) + m["rv"] * math.sin(i / 36 * math.tau) * math.cos(t), 4)] for i in range(36)]
 
 
 def hook(l, o, sizes):
@@ -1076,7 +1111,7 @@ def pack(src, out=None):
     ids = {l["id"] for l in d["layers"]}
     if len(ids) < len(d["layers"]):
         bad.append("id가 겹치는 조각이 있습니다")
-    sizes = {}
+    sizes, ovals = {}, {}
     for l in d["layers"]:
         l, name, size, imgs = dict(l), l["name"], None, []
         files, tmp = l.pop("images", []), l.pop("box", None)
@@ -1131,7 +1166,8 @@ def pack(src, out=None):
         m = l.get("mouth")
         if isinstance(m, dict):
             if all(is_num(m.get(k)) for k in ("u", "v", "ru", "rv")):
-                m = l["mouth"] = oval(m)
+                ovals[l["id"]], m = m, None  # 상대 그림의 크기를 다 안 뒤에 바꿉니다
+                l["mouth"] = None
             else:
                 bad.append(f"{name}: 타원 mouth는 u v ru rv(그림 안 비율)가 있어야 합니다: {m}")
                 m = l["mouth"] = None
@@ -1185,10 +1221,14 @@ def pack(src, out=None):
     for l in [] if bad else layers:
         if l.get("to"):
             l.setdefault("flex", 0 if l.get("squash") else 1)  # 따로 안 적으면 뚜껑이 아니라 병목이 변합니다
-            own = "deep" in l
+            own, o = "deep" in l, by[l["to"]]
+            if l["id"] in ovals:
+                l["mouth"] = oval(ovals[l["id"]], sizes[o["id"]] * o.get("tall", 1))
             hook(l, by[l["to"]], sizes)
             if l.get("way") and not own: # 길이를 안 적으면 길 끝까지
                 l["deep"] = way_len(l, by[l["to"]], sizes)
+            for k, v in dict(ex=.5, ey=.5, gw=70, deep=180, mx=0, my=0).items(): # 편집기의 기본값
+                l.setdefault(k, v)
     slits = dict(d.get("slits") or {})
     for l in layers:
         if l.get("sp") and l["sp"] not in slits:
@@ -1227,6 +1267,9 @@ def pack(src, out=None):
         bad.append(f"모르는 항목입니다: {', '.join(sorted(extra))}")
     if bad:
         sys.exit("고칠 곳이 있습니다.\n- " + "\n- ".join(bad))
+    for l in layers:
+        if l.get("to"):
+            fits(l, by[l["to"]], sizes)
     out = pathlib.Path(out or src.with_name(gid + ".js"))
     body = json.dumps({"v": 1, "layers": layers, **rig}, ensure_ascii=False)
     out.write_text(f"Stage.arrive({json.dumps(gid)},{body});\n", "utf-8")
@@ -1284,7 +1327,19 @@ def cut(src, plan):
     print(out)
 
 
-def preview(src, editor, out=None, zoom=(640, 274, 1), heat=60, face=False):
+GATE = """async ([t, zoom, heat, id, open]) => { const pk = Stage.text2pack(t), l = pk.layers.find(q => q.id == id || q.name == id); if (!l || !l.to) return {no: pk.layers.filter(q => q.to).map(q => q.id + '(' + q.name + ')').join(', ') || '없음'};
+  await Promise.all(pk.layers.flatMap(l => l.imgs).map(u => Stage.img(u).decode())); const o = pk.layers.find(q => q.id == l.to); if (open) { l.hid = false; pk.layers.splice(pk.layers.indexOf(l), 1); pk.layers.push(l) }
+  const c = document.createElement('canvas'); c.width = 2560; c.height = 1290; const x = c.getContext('2d'), one = document.createElement('canvas'); one.width = 1280; one.height = 548; const g = one.getContext('2d'), tiny = document.createElement('canvas').getContext('2d');
+  const s = {x: .5, y: .5, vx: 0, vy: 0, tx: .5, ty: .5, lag: .5, lagv: 0, lagy: .5, lagyv: 0, trustV: heat}; let T = 1, jump = 0, old = null; const I = new DOMMatrix(), a = l.ga * Math.PI / 180, n = [Math.cos(a), Math.sin(a)], t0 = Stage.spot(l, l.tx, l.ty, I), e0 = Stage.spot(o, l.ex, l.ey, I), side = (t0[0] - e0[0]) * -n[1] + (t0[1] - e0[1]) * n[0], away = (e0[0] - t0[0]) * n[0] + (e0[1] - t0[1]) * n[1], [zx, zy, z] = zoom || [(t0[0] + e0[0] * 3) / 4, (t0[1] + e0[1] * 3) / 4, 1.4];
+  const step = () => { Stage.follow(s, 2200); T += 1 / 60; tiny.setTransform(.08, 0, 0, .08, 0, 0); Stage.draw(tiny, pk, s, T); const q = Stage.gate(pk, l.id); if (q && q.Z) { const v = [...q.Z.L, ...q.Z.R]; if (old) v.forEach((p, i) => jump = Math.max(jump, Math.abs(p - old[i]))); old = v } };
+  let short = 0; const go = (d, k) => { const X = e0[0] - t0[0] + n[0] * d, Y = e0[1] - t0[1] + n[1] * d, f = (v, m) => m ? v / m / 2 : Math.abs(v) > 4 ? 9 : 0, hx = f(X, l.mx), hy = f(-Y, l.my); short = Math.max(short, Math.abs(hx) - .5, Math.abs(hy) - .5); const x0 = s.tx, y0 = s.ty, x1 = .5 + Math.max(-.5, Math.min(.5, hx)), y1 = .5 + Math.max(-.5, Math.min(.5, hy)); for (let i = 1; i <= k; i++) { s.tx = x0 + (x1 - x0) * i / k; s.ty = y0 + (y1 - y0) * i / k; step() } for (let i = 0; i < 25; i++) step() };
+  const D = l.deep, list = [['떨어져 있을 때', -Math.min(away, 60)], ['닿아서 버틸 때', l.hard * .6], ['막 들어갔을 때', Math.max(l.hard * 1.3, D * .15)], ['절반', D * .5], ['3/4', D * .75], ['끝까지', D], ['되돌아 나올 때 절반', D * .5], ['입구 근처', D * .1], ['뺀 뒤', -60 - l.pull * 2]], rows = [];
+  x.fillStyle = '#222'; x.fillRect(0, 0, c.width, c.height); for (let i = 0; i < 20; i++) step(); list.forEach(([name, d], i) => { go(d, 40); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#4a4a4a'; g.fillRect(0, 0, 1280, 548); g.setTransform(z, 0, 0, z, 640 - zx * z, 274 - zy * z); T += 1e-4; Stage.draw(g, pk, s, T); const q = Stage.gate(pk, l.id), m = v => Math.max(0, ...v).toFixed(1);
+    rows.push(name + ': ' + (q.on ? '들어감, 깊이 ' + Math.round(q.s) + ' / ' + Math.round(D) : q.touch ? '닿아서 버팀, 누른 힘 ' + Math.round(Math.min(1, q.p) * 100) + '%' : '떨어짐') + (q.Z ? ', 벌어짐 왼쪽 벽 ' + m(q.Z.L) + ' 오른쪽 벽 ' + m(q.Z.R) : '')); const px = (i % 3) * 854, py = Math.floor(i / 3) * 430; x.drawImage(one, px, py + 52, 844, 361); x.fillStyle = '#ffe08a'; x.font = '32px sans-serif'; x.fillText(name, px + 12, py + 38) });
+  rows.push('한 프레임에 병목이 가장 크게 변한 정도: ' + jump.toFixed(1) + '점 (6보다 크면 튀어 보입니다)'); if (Math.abs(side) > l.gw / 2) rows.push('참고: 처음 자리가 입구의 옆으로 ' + Math.round(Math.abs(side)) + '점 비켜 있습니다'); if (short > .01) rows.push('손을 끝까지 끌어도 닿지 않는 장면이 있습니다. mx, my를 키우거나 deep을 줄이세요'); return {png: c.toDataURL(), rows} }"""
+
+
+def preview(src, editor, out=None, zoom=None, heat=60, face=False, gate=None, inside=False):
     """가만히, 네 방향 끝, 갑자기 멈춘 뒤를 찍습니다. 계산은 편집기와 같은 코드가 합니다."""
     try:
         from playwright.sync_api import sync_playwright
@@ -1297,6 +1352,14 @@ def preview(src, editor, out=None, zoom=(640, 274, 1), heat=60, face=False):
         b = p.chromium.launch(executable_path=os.environ.get("SCENE_CHROME"))  # 이미 있는 크롬을 쓰려면 SCENE_CHROME에 경로
         g = b.new_page()
         g.goto(pathlib.Path(editor).resolve().as_uri())
+        if gate:
+            r = g.evaluate(GATE, [t, zoom, heat, gate, inside])
+            b.close()
+            if "no" in r:
+                sys.exit(f"걸리는 조각이 아닙니다: {gate}. 있는 것: {r['no']}")
+            Image.open(io.BytesIO(base64.b64decode(r["png"].split(",")[1]))).save(out)
+            return print("\n".join([str(out), *r["rows"]]))
+        zoom = zoom or (640, 274, 1)
         data = g.evaluate("""async ([t, [zx, zy, z], heat, face]) => { const pk = Stage.text2pack(t); await Promise.all(pk.layers.flatMap(l => l.imgs).map(u => Stage.img(u).decode()));
           const shots = [['가만히', 0, 0], ['왼쪽 끝', -1, 0], ['오른쪽 끝', 1, 0], ['위 끝', 0, 1], ['아래 끝', 0, -1], ['가운데로 돌아온 직후', 0, 0, 7], ['멈춘 뒤 1초', 0, 0, 60]], c = document.createElement('canvas'); c.width = 2560; c.height = 1290;
           const x = c.getContext('2d'), one = document.createElement('canvas'); one.width = 1280; one.height = 548; const g = one.getContext('2d'), tiny = document.createElement('canvas').getContext('2d'), s = {x: .5, y: .5, vx: 0, vy: 0, tx: .5, ty: .5, lag: .5, lagv: 0, lagy: .5, lagyv: 0, trustV: heat}; let T = 1;
@@ -1310,29 +1373,123 @@ def preview(src, editor, out=None, zoom=(640, 274, 1), heat=60, face=False):
     print(out)
 
 
-def grid(src):
+def ruler(im, zoom, note=None):
+    """그림의 한 곳을 확대하고 눈금을 그립니다. zoom: 가운데 u, v, 배율. 돌려주는 함수는 그림 안의 자리를 화면 자리로 바꿉니다."""
+    W, H = im.size
+    u, v, z = zoom
+    k = 1200 / max(W, H) * z  # 원래 그림의 화소 하나가 화면에서 몇 점인지
+    vw, vh = round(1200 * W / max(W, H)), round(1200 * H / max(W, H))
+    x0, y0 = min(max(u * W - vw / k / 2, 0), W - vw / k), min(max(v * H - vh / k / 2, 0), H - vh / k)
+    bg = Image.new("RGBA", (vw, vh), (120, 120, 120, 255))
+    bg.alpha_composite(im.convert("RGBA").resize((vw, vh), Image.LANCZOS if k < 1 else Image.BICUBIC, (x0, y0, x0 + vw / k, y0 + vh / k)))
+    bg = bg.convert("RGB")
+    d, font = ImageDraw.Draw(bg, "RGBA"), ImageFont.load_default(20)
+    at = lambda a, b: ((a * W - x0) * k, (b * H - y0) * k)
+    marks = []
+    for n, size, o, axis in ((vw, W, x0, 0), (vh, H, y0, 1)):
+        step = min((s for s in (.001, .002, .005, .01, .02, .05, .1) if s * size * k >= 85), default=.1)
+        for i in range(int(o / size / step * 5), int((o + n / k) / size / step * 5) + 2):
+            c, big = (i * step / 5 * size - o) * k, i % 5 == 0
+            if 0 < c < n:
+                d.line((c, 0, c, vh) if axis == 0 else (0, c, vw, c), (255, 220, 0, 190) if big else (90, 200, 255, 70), 1)
+                if big and 30 < c < n - 20:
+                    marks.append((("u", "v")[axis] + f"{i * step / 5:.3f}".rstrip("0").lstrip("0").rstrip(".").ljust(2, "0"), *((c, 14) if axis == 0 else (36, c))))
+    if note:
+        note(d, at, k)
+    for t, x, y in marks: # 숫자는 바탕을 깔고 맨 위에
+        a, b, c, e = d.textbbox((x, y), t, font, anchor="mm")
+        d.rectangle((a - 4, b - 3, c + 4, e + 3), (20, 20, 20))
+        d.text((x, y), t, (255, 235, 120), font, anchor="mm")
+    return bg
+
+
+def grid(src, zoom=(.5, .5, 1)):
     src = pathlib.Path(src)
-    im = Image.open(src).convert("RGBA")
-    bg = Image.new("RGBA", im.size, (120, 120, 120, 255))
-    bg.alpha_composite(im)
-    z = 1000 / max(bg.size)
-    bg = bg.resize((round(bg.width * z), round(bg.height * z))).convert("RGB")
-    d = ImageDraw.Draw(bg)
-    for i in range(1, 20):
-        big = i % 2 == 0
-        color, width = ((255, 220, 0), 2) if big else ((90, 200, 255), 1)
-        x, y = bg.width * i / 20, bg.height * i / 20
-        d.line((x, 0, x, bg.height), color, width)
-        d.line((0, y, bg.width, y), color, width)
-    font = ImageFont.load_default(22)
-    for i in range(1, 10): # 숫자는 선 위에 바탕을 깔고 크게
-        for t, x, y in ((f"u.{i}", bg.width * i / 10, 14), (f"v.{i}", 26, bg.height * i / 10)):
-            a, b, c, e = d.textbbox((x, y), t, font, anchor="mm")
-            d.rectangle((a - 4, b - 3, c + 4, e + 3), (20, 20, 20))
-            d.text((x, y), t, (255, 235, 120), font, anchor="mm")
     out = src.with_name(src.stem + "_grid.png")
-    bg.save(out)
+    ruler(Image.open(src), zoom).save(out)
     print(out)
+
+
+def show(src, who, zoom=(.5, .5, 1), bone=None):
+    """묶은 파일에서 한 조각을 꺼내, 적은 자리들을 그림 위에 그립니다."""
+    src = pathlib.Path(src)
+    t = src.read_text("utf-8")
+    d = json.loads(t[t.index("{"):t.rindex("}") + 1])
+    L = {l["id"]: l for l in d["layers"]}
+    l = L.get(who) or next((q for q in d["layers"] if q["name"] == who), None)
+    if not l:
+        sys.exit("그런 조각이 없습니다. 있는 조각: " + ", ".join(f"{q['id']}({q['name']})" for q in d["layers"]))
+    ims = {i: decode(q["imgs"][0]) for i, q in L.items()}
+    sizes = {i: im.height / im.width for i, im in ims.items()}
+    q, h, im, bones = full(l), tall(l, sizes), ims[l["id"]], d.get("bones") or []
+    un, B = unplace(q, h), next((b for b in bones if bone in (b["id"], b["name"])), None)
+    if bone and not B:
+        sys.exit("그런 뼈가 없습니다. 있는 뼈: " + ", ".join(f"{b['id']}({b['name']})" for b in bones))
+    if B:
+        need_numpy()
+        C = np.frombuffer(base64.b64decode(d["slits"][l["sp"]]), "uint8").reshape(N, N).astype(int) if l.get("sp") else look(im)
+        w = np.frombuffer(base64.b64decode(l["wt"][B["id"]]), "uint8").reshape(N, N) if l.get("wt") else influence(q, h, C, bones).get(B["id"], np.zeros((N, N)))
+        m = Image.fromarray(np.clip(np.asarray(w) * .7, 0, 255).astype("uint8")).resize(im.size, Image.BICUBIC)
+        im = im.convert("RGBA")
+        red = Image.new("RGBA", im.size, (255, 40, 40, 255))
+        red.putalpha(ImageChops.multiply(m, im.getchannel("A")))
+        im.alpha_composite(red)
+    rows = []
+
+    def note(g, at, k):
+        font, s = ImageFont.load_default(17), k * im.width / q["w"]  # s: 장면 점 하나가 화면에서 몇 점인지
+        S = lambda p: at(*un(*p))
+
+        def dot(p, c, name="", r=6):
+            g.ellipse((p[0] - r, p[1] - r, p[0] + r, p[1] + r), c, (0, 0, 0))
+            if name:
+                a = g.textbbox((p[0] + 11, p[1] - 9), name, font)
+                g.rectangle((a[0] - 3, a[1] - 2, a[2] + 3, a[3] + 2), (0, 0, 0, 170))
+                g.text((p[0] + 11, p[1] - 9), name, c, font)
+        for b in [b for b in bones if l.get("rig") and (not l.get("bs") or b["id"] in l["bs"])]:
+            a, z = S((b["x"], b["y"])), S(tip(b))
+            g.line((*a, *z), (0, 0, 0), 5)
+            g.line((*a, *z), (120, 255, 140), 3)
+            dot(a, (120, 255, 140), b["id"], 5)
+            u, v = un(b["x"], b["y"])
+            rows.append(f"뼈 {b['id']}: 관절 {u:.4f}, {v:.4f} 방향 {b['a']:.1f}도 길이 {b['len']:.0f}")
+        for n, p in enumerate(l.get("pins") or [], 1):
+            c = {"fix": (255, 120, 120), "move": (120, 200, 255), "soft": (255, 170, 240)}[p["k"]]
+            dot(at(p["u"], p["v"]), c, f"{n} {p['k']}")
+            if p["k"] == "soft":
+                (x, y), r = at(p["u"], p["v"]), p["r"] * im.height * k
+                g.ellipse((x - r, y - r, x + r, y + r), None, c, 2)
+        for o in d["layers"]:
+            if o.get("to") == l["id"]: # 이 조각에 걸리는 것: 입구와 길
+                if o.get("mouth"):
+                    P = [at(*p) for p in o["mouth"]]
+                    g.line(P + P[:1], (0, 255, 255), 2)
+                P, (a, b) = way_line(o, l, sizes), girth(o, l, sizes)
+                for e in (1, -1):
+                    side = []
+                    for i, p in enumerate(P):
+                        y, z = P[max(0, i - 1)], P[min(len(P) - 1, i + 1)]
+                        m = math.dist(y[:2], z[:2]) or 1
+                        side.append(S((p[0] - (z[1] - y[1]) / m * p[2] / 2 * e, p[1] + (z[0] - y[0]) / m * p[2] / 2 * e)))
+                    g.line(side, (90, 170, 255), 2)
+                g.line([S(p[:2]) for p in P], (90, 170, 255, 150), 1)
+                f = place(q, h)
+                for i, p in enumerate(o.get("way") or [], 1):
+                    dot(at(p["u"], p["v"]), (90, 170, 255), f"{i} w{p['w']:g}", 4)
+                E, c = S(P[0][:2]), math.radians(o["ga"] - q["r"])
+                nx, ny = -math.sin(c) * a / 2 * s, math.cos(c) * a / 2 * s
+                back = -14
+                g.line((E[0] + nx + back * math.cos(c), E[1] + ny + back * math.sin(c), E[0] - nx + back * math.cos(c), E[1] - ny + back * math.sin(c)), (255, 170, 60), 4)
+                dot(E, (0, 255, 255), f"mouth {b:.0f} / cap {a:.0f}", 5)
+                rows.append(f"입구({o['name']}): {o['ex']:.4f}, {o['ey']:.4f} 방향 {o['ga']}도 너비 {b:.1f}, 뚜껑 굵기 {a:.1f}(주황 줄), 길 {way_len(o, l, sizes)}")
+        if l.get("to") in L:
+            T, c = at(q["tx"], q["ty"]), math.radians(q["ga"] - q["r"])
+            g.line((*T, T[0] + math.cos(c) * 60, T[1] + math.sin(c) * 60), (120, 255, 140), 3)
+            dot(T, (120, 255, 140), "tip")
+            rows.append(f"끝점: {q['tx']:.4f}, {q['ty']:.4f} 들어가는 방향 {q['ga']}도")
+    out = src.with_name(f"{src.stem}_{l['id']}_show.png")
+    ruler(im, zoom, note).save(out)
+    print("\n".join([str(out)] + rows))
 
 
 if __name__ == "__main__":
@@ -1341,19 +1498,32 @@ if __name__ == "__main__":
         pack(*a[1:])
     elif len(a) == 3 and a[0] == "unpack":
         unpack(*a[1:])
-    elif len(a) == 2 and a[0] == "grid":
-        grid(a[1])
+    elif len(a) in (2, 3) and a[0] == "grid":
+        try:
+            zoom = [float(v) for v in a[2].removeprefix("--zoom=").split(",")] if len(a) > 2 else (.5, .5, 1)
+            assert len(zoom) == 3 and zoom[2] >= 1
+        except (ValueError, AssertionError):
+            sys.exit(__doc__)
+        grid(a[1], zoom)
+    elif len(a) >= 3 and a[0] == "show":
+        o = dict(q[2:].split("=", 1) for q in a[3:] if q.startswith("--") and "=" in q)
+        try:
+            zoom, bone = [float(v) for v in o.pop("zoom", ".5,.5,1").split(",")], o.pop("bone", None)
+            assert len(zoom) == 3 and zoom[2] >= 1 and not o
+        except (ValueError, AssertionError):
+            sys.exit(__doc__)
+        show(a[1], a[2], zoom, bone)
     elif len(a) == 3 and a[0] == "cut":
         cut(*a[1:])
     elif a[:1] == ["preview"]:
-        face, a = "--faces" in a, [q for q in a if q != "--faces"]
+        face, inside, a = "--faces" in a, "--open" in a, [q for q in a if q not in ("--faces", "--open")]
         o = dict(q[2:].split("=", 1) for q in a if q.startswith("--") and "=" in q)
         a = [q for q in a[1:] if not q.startswith("--")]
         try:
-            zoom, heat = [float(v) for v in o.pop("zoom", "640,274,1").split(",")], float(o.pop("heat", 60))
-            assert len(zoom) == 3 and zoom[2] > 0 and not o and len(a) in (2, 3)
+            zoom, heat, gate = [float(v) for v in o.pop("zoom").split(",")] if "zoom" in o else None, float(o.pop("heat", 60)), o.pop("gate", None)
+            assert (not zoom or len(zoom) == 3 and zoom[2] > 0) and not o and (gate or not inside) and len(a) in (2, 3)
         except (ValueError, AssertionError):
             sys.exit(__doc__)
-        preview(*a, zoom=zoom, heat=heat, face=face)
+        preview(*a, zoom=zoom, heat=heat, face=face, gate=gate, inside=inside)
     else:
         sys.exit(__doc__)
