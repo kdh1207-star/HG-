@@ -26,7 +26,7 @@ NUM = dict(x=(-2000, 3000), y=(-2000, 3000), px=(-5, 5), py=(-5, 5), w=(4, 4000)
            flex=(0, 1), fr=(10, 300), fd=(0, 1), fb=(1, 30))
 FLAGS = {"mix", "out", "hide", "hid", "rig", "ride"}
 DRIVES = {"far", "up", "dn", "lf", "rt", "x", "y", "speed", "heat", "time", "gate", "press", "in"}
-OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "mouth", "soft", "cut", "bs", "wt", "sp", "sd", "split", "erase", "influence", "way", "mo", "no", "fx", "wl"}
+OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "soften", "mouth", "soft", "cut", "bs", "wt", "sp", "sd", "split", "erase", "influence", "way", "mo", "no", "fx", "wl"}
 TRACKS = {"breath", "heat", "speed", "gate"}
 SIG = dict(good=.3, bad=.3, jolt=.45, heat=.7, fast=.5, still=.3, touch=.1, inn=.05, talk=.5, base=0)  # 반응과 처음 값
 N, K, REACH = 96, 48, .5  # 모양 손보기의 칸 수와 가장 멀리 미는 거리. src/rig.js와 같아야 합니다
@@ -582,7 +582,7 @@ def smooth(d, start):
     return 1 - e * e * (3 - 2 * e) if d < 1 else 0
 
 
-def paint(spots, ratio, name, bad):
+def paint(spots, ratio, name, bad, soften=0):
     """붓으로 칠한 출렁일 곳. 편집기의 48x48 칸으로 바꿉니다. 떨어진 곳은 따로 출렁입니다."""
     n, a = 48, bytearray(48 * 48)
     for i, p in enumerate(spots, 1):
@@ -593,6 +593,10 @@ def paint(spots, ratio, name, bad):
             for x in range(n):
                 d = math.hypot(((x + .5) / n - p["u"]) * ratio, (y + .5) / n - p["v"]) / p["r"]
                 a[y * n + x] = max(a[y * n + x], round(255 * p.get("s", 1) * smooth(d, .3)))
+    for _ in range(soften * 4): # 편집기의 경계 부드럽게와 같은 식
+        for v in (0, 1):
+            a = [sum(a[min(n - 1, max(0, y + d)) * n + x] if v else a[y * n + min(n - 1, max(0, x + d))] for d in range(-2, 3)) / 5 for y in range(n) for x in range(n)]
+    a = bytes(round(q) for q in a)
     return base64.b64encode(bytes(a)).decode() if any(a) else None
 
 
@@ -1183,9 +1187,12 @@ def pack(src, out=None):
                 l["way"] = None
         if l.get("fx") not in (None, "blink", "talk"):
             bad.append(f"{name}: fx는 blink나 talk여야 합니다: {l['fx']}")
-        spots = l.pop("paint", None)
+        spots, soften = l.pop("paint", None), l.pop("soften", 0)
+        if not (isinstance(soften, int) and 0 <= soften <= 12):
+            bad.append(f"{name}: soften은 0~12의 정수여야 합니다: {soften}")
+            soften = 0
         if spots:
-            l["soft"] = paint(spots, 1 / sizes[l["id"]] / l.get("tall", 1), name, bad)
+            l["soft"] = paint(spots, 1 / sizes[l["id"]] / l.get("tall", 1), name, bad, soften)
         for k in ("up", "clip", "to", "wl"):
             if l.get(k) == l["id"]:
                 bad.append(f"{name}: {k}에 자기 자신을 적을 수 없습니다")
