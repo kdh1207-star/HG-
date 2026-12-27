@@ -195,11 +195,17 @@ async function endless(){P=Object.assign(fresh(),{items:['ear']});show(true);let
  const best=n>meta.best;if(best)meta.best=n;saveMeta();show(false);await card(`${n}잔`,[best?'가장 긴 밤이었다.':`가장 길었던 밤은 ${meta.best}잔.`]);location.reload()}
 
 /* ── 처음 화면 ── */
-async function makeScene(){if(!meta.adult){const y=await page((s,c)=>{s.append(mk('p','성인 장면을 만드는 도구다. 만 19세 이상만 쓸 수 있다.'));const f=mk('footer');f.append(btn('만 19세 이상이다',()=>c(true)),btn('아니다',()=>c(false)));s.append(f)});if(!y)return;meta.adult=true;saveMeta()}await Editor.open(Object.keys(SCENES).map(g=>[g,GUESTS[g].n]))}
+async function grown(){if(meta.adult)return true;const y=await page((s,c)=>{s.append(mk('p','성인 장면을 만들고 시험하는 곳이다. 만 19세 이상만 쓸 수 있다.'));const f=mk('footer');f.append(btn('만 19세 이상이다',()=>c(true)),btn('아니다',()=>c(false)));s.append(f)});if(y){meta.adult=true;saveMeta()}return y}
+async function makeScene(){if(await grown())await Editor.open(Object.keys(SCENES).map(g=>[g,GUESTS[g].n]))}
+// 만드는 중에만: 관계를 쌓지 않고 장면만 봅니다. 기록은 건드리지 않습니다
+async function tryScene(){if(!await grown())return;const gs=[];for(const g of Object.keys(SCENES))if(await Stage.load(g))gs.push(g);
+ const g=gs.length<2?gs[0]:await page((s,c)=>{s.append(mk('p','누구의 장면을 볼까.'));const f=mk('footer');f.append(...gs.map(g=>btn(GUESTS[g].n,()=>c(g))));s.append(f)});
+ if(!g){page((s,c)=>{s.append(mk('p','넣어 둔 장면이 없다.'));const f=mk('footer');f.append(btn('닫는다',()=>c()));s.append(f)});return}
+ P=fresh();P.bond[g]=100;$('#title').hidden=true;hud('시험');await enter(g);await scene(g);location.reload()}
 function title(){const r=store.get('run'),m=$('#menu'),go=f=>()=>{$('#title').hidden=true;f()};
  const items=[];if(r&&r.night!=null)items.push(btn('이어서',go(()=>{P=Object.assign(fresh(),r);P.night>=5?finale():story()})));
  items.push(btn(r?'새로 시작':'문을 연다',()=>{const f=go(()=>{P=fresh();save();story()});if(!r)return f();page((s,close)=>{s.append(mk('p','지금까지의 기록이 지워진다.'));const ft=mk('footer');ft.append(btn('지우고 시작한다',()=>{close();f()}),btn('그만둔다',()=>close()));s.append(ft)})}));
- if(meta.ends.length)items.push(btn('끝없는 밤',go(endless)));items.push(btn('설정',()=>settings()));if(MAKING)items.push(btn('장면 편집기',makeScene));m.replaceChildren(...items);
+ if(meta.ends.length)items.push(btn('끝없는 밤',go(endless)));items.push(btn('설정',()=>settings()));if(MAKING)items.push(btn('장면 편집기',makeScene),btn('장면 바로 보기',tryScene));m.replaceChildren(...items);
  if(meta.ends.length){const p=mk('p',`본 결말 ${meta.ends.map(e=>ENDINGS[e].n).join(', ')} (${meta.ends.length}/3)`);p.style.cssText='width:100%;font-size:16px;color:var(--dim)';m.append(p)}}
 G.P=()=>P;G.meta=meta;Sound.set(meta.vol);Art.still(meta.still);title();requestAnimationFrame(frame);
 })();

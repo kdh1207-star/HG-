@@ -32,6 +32,12 @@ with zipfile.ZipFile(D / "makcha.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for p in (R / "art").glob("**/*") if (R / "art").exists() else []: z.write(p, p.relative_to(R))
 print("dist/index.html", len(html) // 1024, "KB")
 
+# 시험용: 넣어 둔 장면까지 파일 하나에. 성인 그림이 들어 있으니 저장소에는 올리지 않습니다
+arts = [p for p in sorted((R / "art").glob("*.js"))] if (R / "art").exists() else []
+if arts:
+    put = "".join("<script>" + p.read_text("utf-8").replace("</", "<\\/") + "</script>" for p in arts); assert html.count(loader) == 1
+    (D / "test.html").write_text(html.replace(loader, put + loader), "utf-8"); print("dist/test.html", (D / "test.html").stat().st_size // 1024, "KB", [p.stem for p in arts])
+
 # 따로 여는 원근 계산기
 t = R / "tools"; h = (t / "perspective.html").read_text("utf-8").replace('<script src="perspective-core.js"></script>', "<script>\n" + (t / "perspective-core.js").read_text("utf-8") + "</script>")
 (D / "perspective.html").write_text(h, "utf-8"); print("dist/perspective.html", len(h) // 1024, "KB")
