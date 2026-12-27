@@ -1386,9 +1386,9 @@ def ruler(im, zoom, note=None):
     u, v, z = zoom
     k = 1200 / max(W, H) * z  # 원래 그림의 화소 하나가 화면에서 몇 점인지
     vw, vh = round(1200 * W / max(W, H)), round(1200 * H / max(W, H))
-    x0, y0 = min(max(u * W - vw / k / 2, 0), W - vw / k), min(max(v * H - vh / k / 2, 0), H - vh / k)
+    x0, y0 = max(0, min(u * W - vw / k / 2, W - vw / k)), max(0, min(v * H - vh / k / 2, H - vh / k))
     bg = Image.new("RGBA", (vw, vh), (120, 120, 120, 255))
-    bg.alpha_composite(im.convert("RGBA").resize((vw, vh), Image.LANCZOS if k < 1 else Image.BICUBIC, (x0, y0, x0 + vw / k, y0 + vh / k)))
+    bg.alpha_composite(im.convert("RGBA").resize((vw, vh), Image.LANCZOS if k < 1 else Image.BICUBIC, (x0, y0, min(W, x0 + vw / k), min(H, y0 + vh / k))))
     bg = bg.convert("RGB")
     d, font = ImageDraw.Draw(bg, "RGBA"), ImageFont.load_default(20)
     at = lambda a, b: ((a * W - x0) * k, (b * H - y0) * k)
