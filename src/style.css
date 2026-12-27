@@ -104,3 +104,4 @@ button:disabled{opacity:.45;cursor:default}
 @media(min-width:821px) and (min-height:481px){#edit{grid-template-rows:auto 1fr auto}#edit .stage{margin:10px}#edit .sim{min-height:88px}}
 @media(max-width:820px),(max-height:480px){#edit .zoom{display:none}#edit header{padding:4px 10px}}
 @media(pointer:coarse) and (min-width:821px) and (min-height:481px){#edit .ic{min-width:42px;min-height:42px}#edit .ic svg{width:23px;height:23px}#edit li .ic{min-width:36px;min-height:38px}#edit li{gap:4px}#edit li span{margin-left:6px}#edit li .ic span{margin:0}#edit input[type=range]{height:30px}#edit .props button:not(.ic),#edit .sim button:not(.ic),#edit header button:not(.ic){padding:9px 4px}#edit summary{padding:13px 0 10px}#edit .sim{padding:6px 14px 8px}}
+#edit .big2{display:flex;align-items:center;gap:6px;font-size:14px}

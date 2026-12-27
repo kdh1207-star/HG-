@@ -15,7 +15,7 @@ css = (S / "style.css").read_text("utf-8").replace("url(font.woff2)", "url(data:
 html = (S / "index.html").read_text("utf-8").replace('<link rel="stylesheet" href="style.css">', "<style>" + css + "</style>")
 bare = lambda t: re.sub(r"^[ \t]*//[^\n]*\n|^/\*.*?\*/[ \t]*\n", "", t, flags=re.M | re.S)  # 줄 전체가 설명인 것만 뺍니다(파일이 1MB를 넘으면 안 열리는 곳이 있습니다)
 # 편집기는 눌러 담아 두고 열 때 풉니다. 파일을 1MB 아래로 두고, 출시본에서는 통째로 뺍니다.
-KIT = ["cutter.js", "seam.js", "bones.js", "faces.js", "editor.js"]
+KIT = ["cutter.js", "seam.js", "bones.js", "faces.js", "psd.js", "editor.js"]
 kit = "\n".join(bare((S / f).read_text("utf-8")) for f in KIT).replace("const Editor=(", "const EditorKit=(", 1); assert "const EditorKit=(" in kit
 loader = """<script type="text/plain" id="kit">%s</script><script>
 const Editor={get on(){return typeof EditorKit!='undefined'&&EditorKit.on},async open(names){if(typeof EditorKit=='undefined'){const b=atob(document.getElementById('kit').textContent),u=Uint8Array.from(b,c=>c.charCodeAt(0)),s=document.createElement('script');
