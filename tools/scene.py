@@ -23,10 +23,11 @@ NUM = dict(x=(-2000, 3000), y=(-2000, 3000), px=(-5, 5), py=(-5, 5), w=(4, 4000)
            wob=(0, 4), hz=(.8, 6), dur=(0, 1), vol=(0, 1.5), va=(0, 1), vb=(0, 1),
            tx=(-1, 2), ty=(-1, 2), ex=(-1, 2), ey=(-1, 2), ga=(-360, 360), near=(5, 400), gw=(5, 400), hard=(0, 220),
            give=(0, 60), deep=(10, 900), side=(0, 1), pull=(0, 200), dim=(0, 1), js=(.005, .2), den=(8, 90), gt=(-70, 70), turn=(0, 1), bend=(0, 1), grip=(0, 1), squash=(0, 1),
-           flex=(0, 1), fr=(10, 300), fd=(0, 1), fb=(1, 30))
-FLAGS = {"mix", "out", "hide", "hid", "rig", "ride", "lock"}
+           flex=(0, 1), fr=(10, 300), fd=(0, 1), fb=(1, 30),
+           sh=(0, 1), sa=(-180, 180), sl=(0, 120), sb=(0, 80), st=(0, 1))
+FLAGS = {"mix", "out", "hide", "hid", "rig", "ride", "lock", "sm"}
 DRIVES = {"far", "up", "dn", "lf", "rt", "x", "y", "speed", "heat", "time", "gate", "press", "in"}
-OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "soften", "mouth", "soft", "cut", "bs", "wt", "sp", "sd", "split", "erase", "influence", "way", "mo", "no", "fx", "wl"}
+OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "soften", "mouth", "soft", "cut", "bs", "wt", "sp", "sd", "split", "erase", "influence", "way", "mo", "no", "fx", "wl", "sc", "sx"}
 TRACKS = {"breath", "heat", "speed", "gate"}
 SIG = dict(good=.3, bad=.3, jolt=.45, heat=.7, fast=.5, still=.3, touch=.1, inn=.05, talk=.5, base=0)  # 반응과 처음 값
 N, K, REACH = 96, 48, .5  # 모양 손보기의 칸 수와 가장 멀리 미는 거리. src/rig.js와 같아야 합니다

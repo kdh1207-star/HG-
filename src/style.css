@@ -106,3 +106,4 @@ button:disabled{opacity:.45;cursor:default}
 @media(pointer:coarse) and (min-width:821px) and (min-height:481px){#edit .ic{min-width:42px;min-height:42px}#edit .ic svg{width:23px;height:23px}#edit li .ic{min-width:36px;min-height:38px}#edit li{gap:4px}#edit li span{margin-left:6px}#edit li .ic span{margin:0}#edit input[type=range]{height:30px}#edit .props button:not(.ic),#edit .sim button:not(.ic),#edit header button:not(.ic){padding:9px 4px}#edit summary{padding:13px 0 10px}#edit .sim{padding:6px 14px 8px}}
 #edit .big2{display:flex;align-items:center;gap:6px;font-size:14px}
 #edit aside,#edit aside>ul{overflow-anchor:none;overscroll-behavior:contain}#edit li .ic[hidden]{display:none}
+#edit input[type=color]{width:100%;height:30px;padding:0;border:0;background:none}
