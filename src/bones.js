@@ -35,10 +35,10 @@ function move(p,e,tool){seen=p;if(!gr)return;if(gr.k=='new'){gr.b=p;return}
  else if(gr.k=='move'){const u=b.up&&s.m.get(b.up)||R.I,d=linInv(u,P[0]-gr.p[0],P[1]-gr.p[1]);k.b[b.id]=[gr.v0[0],gr.v0[1]+d[0],gr.v0[2]+d[1]]}
  else if(gr.k=='ik'){const T=[P[0]+gr.d[0],P[1]+gr.d[1]],[e,t]=ends(b,s),u=b.up&&get(b.up),ang=(p,q)=>Math.atan2(q[1]-p[1],q[0]-p[0]),bend=(c,d)=>{const v=k.b[c.id]||[0,0,0];k.b[c.id]=[cl(v[0]+wrap(d/RAD),-360,360),v[1],v[2]]};if(!u)bend(b,ang(e,T)-ang(e,t));else{ // 두 뼈와 목표로 만든 삼각형. 굽은 쪽은 지금 굽은 쪽을 지킵니다
    const[o]=ends(u,s),A=far(o,e),B2=far(e,t),D=cl(far(o,T),Math.abs(A-B2)+.01,A+B2-.01),side=Math.sign((e[0]-o[0])*(t[1]-e[1])-(e[1]-o[1])*(t[0]-e[0]))||1,q=Math.acos(cl((A*A+D*D-B2*B2)/(2*A*D||1),-1,1)),w=ang(o,T)-side*q,E2=[o[0]+Math.cos(w)*A,o[1]+Math.sin(w)*A],z=ang(o,T),T2=[o[0]+Math.cos(z)*D,o[1]+Math.sin(z)*D],d=w-ang(o,e);bend(u,d);bend(b,ang(E2,T2)-ang(e,t)-d)}}E.changed()}
-function up(p,e,tool){const G=gr;gr=null;if(!G)return;if(G.k=='new'){if(far(G.b,G.p)<8*E.fing/E.zoom){const b=pick(G.p);bid=b?b.id:null;E.props();return}if(bs().length>=40){E.say('뼈는 마흔 개까지입니다.',true);return}E.mark();const b=R.bone({up:G.up,name:'뼈 '+(bs().length+1)});set(b,G.a,G.b);E.pack.bones=[...bs(),b];wear();bid=b.id;E.changed();E.props();E.say('이어서 그으면 이 뼈에 이어집니다.');return}
+function up(p,e,tool){const G=gr;gr=null;if(!G)return;if(G.k=='new'){if(far(G.b,G.p)<8*E.fing/E.zoom){const b=pick(G.p);bid=b?b.id:null;E.props();return}if(bs().length>=40){E.say('뼈는 마흔 개까지입니다.',true);return}E.mark();const b=R.bone({up:G.up,name:'뼈 '+(bs().length+1)});set(b,G.a,G.b);E.pack.bones=[...bs(),b];wear([(G.a[0]+G.b[0])/2,(G.a[1]+G.b[1])/2]);bid=b.id;E.changed();E.props();E.say('이어서 그으면 이 뼈에 이어집니다.');return}
  if(G.k=='wt'){for(const l of[layer(),...sibs(layer())])for(const i in l.wt)if(typeof l.wt[i]!='string')l.wt[i]=R.pack8(l.wt[i])}if(G.k=='sculpt'){const t=R.unshape(G.live.x,G.live.y);if(t)G.key.m[G.l.id]=t;else delete G.key.m[G.l.id]}E.changed();E.props()}
 // 뼈를 처음 만들면 지금 조각이 뼈대를 따르게 합니다
-const wear=()=>{if(E.pack.layers.some(l=>l.rig))return;const l=E.cur()||E.pack.layers[0];if(l)l.rig=true};
+const wear=p=>{if(E.pack.layers.some(l=>l.rig))return;const ok=q=>q&&!q.lock&&!q.wl,l=ok(E.cur())?E.cur():p&&E.hit(p)||[...E.pack.layers].reverse().find(ok);if(l)l.rig=true};
 
 /* 영향 칠하기. 처음 칠할 때 자동으로 나눈 것을 굳힙니다. */
 const sibs=l=>l.sp?E.pack.layers.filter(q=>q!=l&&q.sp==l.sp):[],paintAll=(l,b,p)=>{stroke(l,b,p);const o=sibs(l);if(!o.length)return;const C=R.cells(E.pack,l,S.img(l.imgs[0]));for(const q of o)for(const id in l.wt)if(q.wt[id])for(let i=0;i<C.length;i++)if(C[i]&32)q.wt[id][i]=l.wt[id][i]};
@@ -63,7 +63,7 @@ let maskC=null;function draw(g,tool){const z=E.zoom,l=layer();if(tool=='wt'&&l){
 /* 사람 뼈대 틀. 조각 크기에 맞춰 세워 두고, 고치기에서 관절에 맞춥니다. */
 function human(){const l=E.cur()||E.pack.layers[0];if(!l){E.say('먼저 그림을 넣으세요.',true);return}E.mark();const[w,h]=S.size(l),P=R.place(l,w,h),made=[],mk=(name,a,b,up,o)=>{const q=R.bone({name,up:up&&up.id,...o});set(q,P(...a),P(...b));made.push(q);return q};
  const r=mk('허리',[.5,.72],[.5,.55]),c=mk('가슴',[.5,.55],[.5,.36],r),n=mk('목',[.5,.36],[.5,.28],c),hd=mk('머리',[.5,.28],[.5,.06],n);mk('왼쪽 머리카락',[.38,.18],[.32,.38],hd,{hz:1.8});mk('오른쪽 머리카락',[.62,.18],[.68,.38],hd,{hz:2});for(const[t,k]of[['왼',-1],['오른',1]]){const u=mk(t+'팔',[.5+k*.17,.4],[.5+k*.23,.6],c);mk(t+'아래팔',[.5+k*.23,.6],[.5+k*.24,.8],u)}
- E.pack.bones=[...bs(),...made];wear();sub='fix';bid=made[0].id;E.changed();E.props();E.say('관절마다 끌어서 맞추세요. 없는 부위의 뼈는 지우면 됩니다.')}
+ E.pack.bones=[...bs(),...made];wear([made[0].x,made[0].y]);sub='fix';bid=made[0].id;E.changed();E.props();E.say('관절마다 끌어서 맞추세요. 없는 부위의 뼈는 지우면 됩니다.')}
 // 처음 자세: 뼈가 멀수록 더 기울고, 숨쉬면 가슴이 올라갑니다. 고치기 시작할 밑바탕입니다.
 function starter(){if(!bs().length)return;E.mark();const deep=b=>{let n=0,q=b;while(q&&q.up&&n<20){q=get(q.up);n++}return n},put=(k,b,v)=>{key(k).b[b.id]=v};for(const b of bs())if(!b.hz){const n=deep(b);if(/팔/.test(b.name))continue;put('-1,0',b,[-(1.6+n*.9),0,0]);put('1,0',b,[1.6+n*.9,0,0]);if(!n){put('0,1',b,[0,0,-7]);put('0,-1',b,[0,0,7])}if(n==1)put('breath',b,[0,0,-2.5])}E.changed();E.props();E.say('밑바탕 자세를 넣었습니다. 움직여 보기에서 확인하고, 칸마다 고치세요.')}
 const NAMES={'-1,1':'↖','0,1':'↑','1,1':'↗','-1,0':'←','0,0':'가운데','1,0':'→','-1,-1':'↙','0,-1':'↓','1,-1':'↘'};

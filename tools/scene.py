@@ -24,7 +24,7 @@ NUM = dict(x=(-2000, 3000), y=(-2000, 3000), px=(-5, 5), py=(-5, 5), w=(4, 4000)
            tx=(-1, 2), ty=(-1, 2), ex=(-1, 2), ey=(-1, 2), ga=(-360, 360), near=(5, 400), gw=(5, 400), hard=(0, 220),
            give=(0, 60), deep=(10, 900), side=(0, 1), pull=(0, 200), dim=(0, 1), js=(.005, .2), den=(8, 90), gt=(-70, 70), turn=(0, 1), bend=(0, 1), grip=(0, 1), squash=(0, 1),
            flex=(0, 1), fr=(10, 300), fd=(0, 1), fb=(1, 30))
-FLAGS = {"mix", "out", "hide", "hid", "rig", "ride"}
+FLAGS = {"mix", "out", "hide", "hid", "rig", "ride", "lock"}
 DRIVES = {"far", "up", "dn", "lf", "rt", "x", "y", "speed", "heat", "time", "gate", "press", "in"}
 OTHER = {"id", "name", "images", "box", "fit", "up", "clip", "to", "drive", "pins", "paint", "soften", "mouth", "soft", "cut", "bs", "wt", "sp", "sd", "split", "erase", "influence", "way", "mo", "no", "fx", "wl"}
 TRACKS = {"breath", "heat", "speed", "gate"}

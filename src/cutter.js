@@ -31,9 +31,9 @@ function box(a,w,h,r){const t=new Float32Array(w*h),o=new Float32Array(w*h),C=(v
 // 윤곽선 지도: 선이 뚜렷할수록 값이 작습니다. 어두운 선의 한가운데도 좋아합니다.
 function lines(im){const{w,h,d}=im,N=w*h,L=new Float32Array(N),o=new Uint8Array(N).fill(60);for(let i=0;i<N;i++)L[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)*d[i*4+3]/255;
  for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){const i=y*w+x,a=i*4;let g=0;for(let c=0;c<4;c++){const X=d[a+4+c]-d[a-4+c],Y=d[a+w*4+c]-d[a-w*4+c];g=Math.max(g,Math.hypot(X,Y))}const v=Math.max(L[i-2]+L[i+2],L[i-2*w]+L[i+2*w],L[i-2*w-2]+L[i+2*w+2],L[i-2*w+2]+L[i+2*w-2])/2-L[i];o[i]=Math.max(1,60-Math.min(59,Math.max(g*.42,v*1.3)))}return o}
-// 한 점에서 둘레 모든 점까지 윤곽선을 따라가는 길
-function roads(map,w,h,sx,sy,R=280){const x0=Math.max(0,sx-R),y0=Math.max(0,sy-R),W=Math.min(w,sx+R+1)-x0,H=Math.min(h,sy+R+1)-y0,N=W*H,D=new Int32Array(N).fill(2147483647),P=new Int32Array(N).fill(-1),q=pail(120),s=(sy-y0)*W+sx-x0;D[s]=0;q.put(0,s);
- for(let i;(i=q.take())>=0;){const c=q.at;if(D[i]!=c)continue;const x=i%W,y=i/W|0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){if(!a&&!b)continue;const X=x+a,Y=y+b;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X,v=c+(16+map[(Y+y0)*w+X+x0]*.8)*(a&&b?1.41:1)|0;if(v<D[j]){D[j]=v;P[j]=i;q.put(v,j)}}}
+// 한 점에서 둘레 모든 점까지 윤곽선을 따라가는 길. near(x,y): 손이 지나간 자리에서 멀수록 붙는 값
+function roads(map,w,h,sx,sy,R=280,near){const x0=Math.max(0,sx-R),y0=Math.max(0,sy-R),W=Math.min(w,sx+R+1)-x0,H=Math.min(h,sy+R+1)-y0,N=W*H,D=new Int32Array(N).fill(2147483647),P=new Int32Array(N).fill(-1),q=pail(260),s=(sy-y0)*W+sx-x0;D[s]=0;const F=near&&new Uint8Array(N);if(near)for(let i=0;i<N;i++)F[i]=near(i%W+x0,(i/W|0)+y0);q.put(0,s);
+ for(let i;(i=q.take())>=0;){const c=q.at;if(D[i]!=c)continue;const x=i%W,y=i/W|0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){if(!a&&!b)continue;const X=x+a,Y=y+b;if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X,v=c+(16+map[(Y+y0)*w+X+x0]*.8+(F?F[j]:0))*(a&&b?1.41:1)|0;if(v<D[j]){D[j]=v;P[j]=i;q.put(v,j)}}}
  return(tx,ty)=>{const x=Math.max(0,Math.min(W-1,tx-x0)),y=Math.max(0,Math.min(H-1,ty-y0)),o=[];for(let i=y*W+x,n=0;i>=0&&n<9999;i=P[i],n++)o.push([i%W+x0,(i/W|0)+y0]);return o.reverse()}}
 return{shape,around,sharpen,lines,roads}})();
 if(typeof module!='undefined')module.exports=Cutter;
